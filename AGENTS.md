@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project conventions
+- Keep the cinema design in semantic tokens and site styles in src/styles.css, so the visual direction stays consistent.
+- Catalog data and filtering live in src/lib/catalog.ts; demo titles must remain clearly marked as illustrative until licensed content is supplied.
+- Keep category, search and language choices in URL search state so visitors can share and restore their view.
+- Store cinematic images as imported .asset.json CDN pointers rather than raw repository media.
