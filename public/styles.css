@@ -224,6 +224,10 @@ button { cursor: pointer; }
 }
 .tag.dub { background: rgba(52, 211, 153, 0.12); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.3); }
 .tag.leg { background: rgba(245, 181, 68, 0.12); color: var(--amber); border-color: rgba(245, 181, 68, 0.3); }
+.tag.svc { background: rgba(139, 92, 246, 0.16); color: #ddd6fe; border-color: rgba(139, 92, 246, 0.4); }
+
+.svc-row { margin-bottom: 30px; }
+.svc-row .chips { gap: 8px; }
 .tag.live { background: rgba(248, 113, 113, 0.14); color: #fca5a5; border-color: rgba(248, 113, 113, 0.3); }
 .tag.live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #f87171; margin-right: 6px; animation: pulse 1.4s infinite; }
 
@@ -340,13 +344,21 @@ button { cursor: pointer; }
 .page-head h1 { margin: 0 0 6px; font-size: 30px; letter-spacing: -0.03em; }
 .page-head p { margin: 0; color: var(--muted); font-size: 13px; }
 
-.filters { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 22px; }
-.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.filters { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.filters:last-of-type { margin-bottom: 22px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.filter-label {
+  font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;
+  color: #6f6f86; font-weight: 800; margin-right: 2px;
+}
 .chip-btn {
   height: 34px; padding: 0 14px; border-radius: 9px;
+  display: inline-flex; align-items: center; gap: 0;
   background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line);
-  color: var(--muted); font-size: 12.5px; font-weight: 600;
+  color: var(--muted); font-size: 12.5px; font-weight: 600; text-decoration: none;
 }
+.chip-btn small { margin-left: 6px; font-size: 10px; font-weight: 700; color: #83839b; }
+.chip-btn.active small { color: #c4b5fd; }
 .chip-btn:hover { color: var(--text); border-color: var(--line-strong); }
 .chip-btn.active { background: rgba(139, 92, 246, 0.18); border-color: rgba(139, 92, 246, 0.5); color: #ddd6fe; }
 .filters .spacer { flex: 1; }

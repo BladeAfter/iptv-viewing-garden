@@ -42,7 +42,8 @@ Para endereço fixo (`https://lunyxplay.pp.ua`), o passo a passo do túnel nomea
 ## O que tem
 
 - Catálogo com **~159 mil títulos** (filmes, séries, doramas, animes e canais), com pôster, sinopse, nota e ano.
-- Linhas por serviço: **Netflix, Prime Video, Disney+, MAX, Globoplay, Apple TV+, Star+**.
+- Linhas por serviço: **Netflix, Prime Video, Disney+, MAX, Globoplay, Apple TV+, Star+, Viki, AnimeFire**.
+- Filtro por origem em cada seção (filmes, séries, doramas, animes) e página própria de cada serviço, com contagem por tipo.
 - Player com HLS (hls.js local, sem CDN), troca de áudio dublado/legendado, retomada automática e próximo episódio.
 - Proxy próprio (`/api/proxy`) para playlists, segmentos e chaves AES — resolve CORS e bloqueios de referência.
 - Conversão sob demanda (`/api/remux`, ffmpeg) para `.mkv`, `.avi`, `.ts`, `.mov`.

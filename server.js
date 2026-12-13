@@ -140,13 +140,15 @@ async function handleApi(req, res, url) {
   if (pathname === '/api/catalog' && req.method === 'GET') {
     await ensureCatalog();
     const section = searchParams.get('section') || undefined;
+    const kind = searchParams.get('kind') || undefined;
+    const service = searchParams.get('service') || undefined;
     const audio = searchParams.get('audio') || undefined;
     const q = searchParams.get('q') || undefined;
     const year = searchParams.get('year') || undefined;
     const sort = searchParams.get('sort') || 'recent';
     const limit = Number(searchParams.get('limit') || 60);
     const offset = Number(searchParams.get('offset') || 0);
-    return json(res, 200, query({ section, audio, q, year, sort, limit, offset }));
+    return json(res, 200, query({ section, kind, service, audio, q, year, sort, limit, offset }));
   }
 
   if (pathname === '/api/search' && req.method === 'GET') {

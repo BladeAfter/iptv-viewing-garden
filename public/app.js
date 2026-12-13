@@ -20,8 +20,40 @@ const ROW_TARGET = {
   filmes: ['filme', 'all'],
   doramas: ['dorama', 'all'],
   series: ['serie', 'all'],
-  canais: ['canal', 'all']
+  canais: ['canal', 'all'],
+  'svc-netflix': ['servico', null, 'netflix'],
+  'svc-prime': ['servico', null, 'prime'],
+  'svc-disney': ['servico', null, 'disney'],
+  'svc-max': ['servico', null, 'max'],
+  'svc-globoplay': ['servico', null, 'globoplay'],
+  'svc-apple': ['servico', null, 'apple'],
+  'svc-star': ['servico', null, 'star'],
+  'svc-viki': ['servico', null, 'viki'],
+  'svc-paramount': ['servico', null, 'paramount'],
+  'svc-telecine': ['servico', null, 'telecine']
 };
+
+const SERVICE_FALLBACK = [
+  ['netflix', 'Netflix'],
+  ['prime', 'Prime Video'],
+  ['disney', 'Disney+'],
+  ['max', 'MAX'],
+  ['globoplay', 'Globoplay'],
+  ['apple', 'Apple TV+'],
+  ['star', 'Star+'],
+  ['viki', 'Viki'],
+  ['paramount', 'Paramount+'],
+  ['telecine', 'Telecine'],
+  ['animefire', 'AnimeFire']
+];
+
+const KIND_CHIPS = [
+  ['all', 'Todos'],
+  ['filme', 'Filmes'],
+  ['serie', 'Séries'],
+  ['anime', 'Animes'],
+  ['dorama', 'Doramas']
+];
 
 const REMUX_EXT = new Set(['mkv', 'avi', 'ts', 'wmv', 'flv', 'm2ts', 'mpg', 'mpeg', 'mov']);
 
@@ -29,7 +61,17 @@ const state = {
   home: null,
   view: 'home',
   search: '',
-  section: { audio: 'all', sort: 'recent', year: 'all', offset: 0, total: 0, items: 0 },
+  section: {
+    audio: 'all',
+    sort: 'recent',
+    year: 'all',
+    service: 'all',
+    kind: 'all',
+    services: [],
+    offset: 0,
+    total: 0,
+    items: 0
+  },
   pendingAudio: null,
   favorites: load('lp:favdata', {}),
   progress: load('lp:progress', {}),
@@ -172,7 +214,7 @@ function card(item) {
     </div>
     <div class="card-body">
       <h3>${esc(item.title)}</h3>
-      <p>${esc([item.year, item.group].filter(Boolean).join(' · ') || kindLabel(item.kind))}</p>
+      <p>${esc([item.year, item.serviceName || item.group].filter(Boolean).join(' · ') || kindLabel(item.kind))}</p>
     </div>
   </article>`;
 }
@@ -200,11 +242,14 @@ function metaTags(item) {
   const audios = Array.isArray(item.audios) && item.audios.length ? item.audios : item.audio ? [item.audio] : [];
   if (item.year) tags.push(`<span class="tag">${item.year}</span>`);
   tags.push(`<span class="tag">${kindLabel(item.kind)}</span>`);
+  if (item.serviceName) tags.push(`<span class="tag svc">${esc(item.serviceName)}</span>`);
   if (audios.includes('dublado')) tags.push('<span class="tag dub">Dublado</span>');
   if (audios.includes('legendado')) tags.push('<span class="tag leg">Legendado</span>');
   if (item.kind === 'canal') tags.push('<span class="tag live">Ao vivo</span>');
   if (item.episodeCount) tags.push(`<span class="tag">${item.episodeCount} episódios</span>`);
-  if (item.group) tags.push(`<span class="tag">${esc(item.group)}</span>`);
+  const norm = (value) => String(value || '').toLowerCase().replace(/\+/g, '');
+  const groupEchoesService = item.serviceName && norm(item.group).includes(norm(item.serviceName));
+  if (item.group && !groupEchoesService) tags.push(`<span class="tag">${esc(item.group)}</span>`);
   return tags.join('');
 }
 
@@ -250,6 +295,25 @@ function rowHTML(row) {
   </section>`;
 }
 
+function servicesBarHTML() {
+  const services = state.home?.services || [];
+  if (services.length < 2) return '';
+  return `<section class="row svc-row">
+    <div class="row-head">
+      <h2>Por serviço</h2>
+      <span>Escolha a origem e veja tudo dela</span>
+    </div>
+    <div class="chips">
+      ${services
+        .map(
+          (service) =>
+            `<a class="chip-btn" href="#/servico/${esc(service.id)}">${esc(service.name)} <small>${Number(service.count).toLocaleString('pt-BR')}</small></a>`
+        )
+        .join('')}
+    </div>
+  </section>`;
+}
+
 function renderHome() {
   const home = state.home;
   const view = $('#view');
@@ -284,6 +348,7 @@ function renderHome() {
           </section>`
         : ''
     }
+    ${servicesBarHTML()}
     ${home.rows.map(rowHTML).join('')}
     ${
       home.rows.length
@@ -299,18 +364,35 @@ function sectionHeader(name) {
   return `<header class="page-head"><h1>${meta.title}</h1><p>${meta.intro}</p></header>`;
 }
 
-function filtersHTML(name) {
-  if (name === 'canal') return '';
+function serviceOptions(list) {
+  const services = Array.isArray(list) && list.length ? list : state.home?.services;
+  if (Array.isArray(services) && services.length) return services;
+  return SERVICE_FALLBACK.map(([id, name]) => ({ id, name, count: 0 }));
+}
+
+function serviceChip(service, current) {
+  const count = Number(service.count) > 0 ? `<small>${Number(service.count).toLocaleString('pt-BR')}</small>` : '';
+  return `<button class="chip-btn ${current === service.id ? 'active' : ''}" data-service="${esc(service.id)}">${esc(service.name)}${count}</button>`;
+}
+
+function servicesChipsHTML() {
+  const current = state.section.service;
+  return `<span class="filter-label">De onde vem</span>
+    <div class="chips" id="service-chips">
+      <button class="chip-btn ${current === 'all' ? 'active' : ''}" data-service="all">Todos</button>
+      ${serviceOptions(state.section.services).map((service) => serviceChip(service, current)).join('')}
+    </div>`;
+}
+
+function audioChipsHTML() {
   const audio = state.section.audio;
   const chip = (value, label) =>
     `<button class="chip-btn ${audio === value ? 'active' : ''}" data-audio="${value}">${label}</button>`;
-  return `<div class="filters">
-    <div class="chips">
-      ${chip('all', 'Todos')}
-      ${chip('legendado', 'Legendado')}
-      ${chip('dublado', 'Dublado')}
-    </div>
-    <div class="spacer"></div>
+  return `<div class="chips">${chip('all', 'Todos')}${chip('legendado', 'Legendado')}${chip('dublado', 'Dublado')}</div>`;
+}
+
+function selectsHTML() {
+  return `<div class="spacer"></div>
     <select class="select" id="year-select">
       <option value="all">Todos os anos</option>
     </select>
@@ -318,8 +400,59 @@ function filtersHTML(name) {
       <option value="recent" ${state.section.sort === 'recent' ? 'selected' : ''}>Mais recentes</option>
       <option value="az" ${state.section.sort === 'az' ? 'selected' : ''}>A-Z</option>
       <option value="rating" ${state.section.sort === 'rating' ? 'selected' : ''}>Melhor avaliados</option>
-    </select>
+    </select>`;
+}
+
+function kindChipsHTML() {
+  const kind = state.section.kind;
+  return `<span class="filter-label">Tipo</span>
+    <div class="chips" id="kind-chips">
+      ${KIND_CHIPS.map(
+        ([value, label]) =>
+          `<button class="chip-btn ${kind === value ? 'active' : ''}" data-kind="${value}">${label}</button>`
+      ).join('')}
+    </div>`;
+}
+
+function filtersHTML(name) {
+  if (name === 'canal') return '';
+  if (name === 'servico') {
+    return `<div class="filters">
+      ${kindChipsHTML()}
+      ${selectsHTML()}
+    </div>
+    <div class="filters">
+      <span class="filter-label">Áudio</span>
+      ${audioChipsHTML()}
+    </div>`;
+  }
+  return `<div class="filters">
+    ${audioChipsHTML()}
+    ${selectsHTML()}
+  </div>
+  <div class="filters">
+    ${servicesChipsHTML()}
   </div>`;
+}
+
+function bindSectionControls(token) {
+  $('#sort-select')?.addEventListener('change', (event) => {
+    state.section.sort = event.target.value;
+    rerenderSection();
+  });
+
+  $('#year-select')?.addEventListener('change', (event) => {
+    state.section.year = event.target.value;
+    rerenderSection();
+  });
+}
+
+function rerenderSection() {
+  const token = ++viewToken;
+  if (String(state.view).startsWith('servico/')) {
+    return renderServiceView(String(state.view).split('/')[1], token);
+  }
+  return renderSection(state.view, token);
 }
 
 async function renderSection(name, token) {
@@ -333,30 +466,69 @@ async function renderSection(name, token) {
     <div class="more-wrap" id="more-wrap"></div>
   `;
 
-  $('#sort-select')?.addEventListener('change', (event) => {
-    state.section.sort = event.target.value;
-    renderSection(name, ++viewToken);
-  });
-
-  $('#year-select')?.addEventListener('change', (event) => {
-    state.section.year = event.target.value;
-    renderSection(name, ++viewToken);
-  });
-
+  bindSectionControls(token);
   await loadSectionPage(name, token);
 }
 
-async function loadSectionPage(name, token) {
+async function renderServiceView(serviceId, token) {
+  const meta = serviceOptions().find((service) => service.id === serviceId) || {
+    id: serviceId,
+    name: serviceId.replace(/^\w/, (char) => char.toUpperCase()),
+    count: 0
+  };
+  state.view = `servico/${serviceId}`;
+  state.section.offset = 0;
+  state.section.total = 0;
+  const total = Number(meta.count) > 0 ? `${Number(meta.count).toLocaleString('pt-BR')} títulos` : 'Títulos';
+  $('#view').innerHTML = `
+    <header class="page-head"><h1>${esc(meta.name)}</h1><p>${total} dessa origem no catálogo, com filtro por tipo e áudio.</p></header>
+    ${filtersHTML('servico')}
+    <div id="section-grid" class="grid"></div>
+    <div class="more-wrap" id="more-wrap"></div>
+  `;
+
+  bindSectionControls(token);
+  await loadSectionPage(null, token, { service: serviceId });
+}
+
+function updateServiceChips(list) {
+  const wrap = $('#service-chips');
+  if (!wrap || !Array.isArray(list) || !list.length) return;
+  const current = state.section.service;
+  wrap.innerHTML =
+    `<button class="chip-btn ${current === 'all' ? 'active' : ''}" data-service="all">Todos</button>` +
+    list.map((service) => serviceChip(service, current)).join('');
+}
+
+function updateKindChips(kinds) {
+  const wrap = $('#kind-chips');
+  if (!wrap || !kinds) return;
+  wrap.innerHTML = KIND_CHIPS.filter(([value]) => value === 'all' || (kinds[value] || 0) > 0)
+    .map(([value, label]) => {
+      const count =
+        value === 'all'
+          ? (kinds.filme || 0) + (kinds.serie || 0) + (kinds.anime || 0) + (kinds.dorama || 0) + (kinds.canal || 0)
+          : kinds[value] || 0;
+      const badge = count ? `<small>${Number(count).toLocaleString('pt-BR')}</small>` : '';
+      return `<button class="chip-btn ${state.section.kind === value ? 'active' : ''}" data-kind="${value}">${label}${badge}</button>`;
+    })
+    .join('');
+}
+
+async function loadSectionPage(name, token, extra = {}) {
   const grid = $('#section-grid');
   const moreWrap = $('#more-wrap');
   if (!grid || token !== viewToken) return;
 
   const params = new URLSearchParams({
-    section: name,
     limit: '60',
     offset: String(state.section.offset),
     sort: state.section.sort
   });
+  if (extra.service) params.set('service', extra.service);
+  else if (state.section.service !== 'all') params.set('service', state.section.service);
+  if (name) params.set('section', name);
+  if (state.section.kind !== 'all') params.set('kind', state.section.kind);
   if (state.section.audio !== 'all') params.set('audio', state.section.audio);
   if (state.section.year !== 'all') params.set('year', state.section.year);
 
@@ -371,6 +543,8 @@ async function loadSectionPage(name, token) {
 
   state.section.total = data.total;
   state.section.offset += data.items.length;
+  updateServiceChips(data.services);
+  updateKindChips(data.kinds);
 
   const yearSelect = $('#year-select');
   if (yearSelect && Array.isArray(data.years)) {
@@ -399,7 +573,7 @@ async function loadSectionPage(name, token) {
   grid.insertAdjacentHTML('beforeend', data.items.map(card).join(''));
   const remaining = data.total - state.section.offset;
   moreWrap.innerHTML = remaining > 0 ? `<button class="btn ghost" id="more-btn">Carregar mais (${remaining})</button>` : '';
-  $('#more-btn')?.addEventListener('click', () => loadSectionPage(name, token));
+  $('#more-btn')?.addEventListener('click', () => loadSectionPage(name, token, extra));
 }
 
 async function renderSearch(token) {
@@ -1069,12 +1243,13 @@ function markNav(name) {
   $$('.nav-link').forEach((link) => link.classList.toggle('active', link.dataset.view === name));
 }
 
-function navigate(section, audio) {
+function navigate(section, audio, service) {
   state.pendingAudio = audio || null;
-  if (location.hash === `#/${section}`) {
+  const hash = service ? `#/servico/${service}` : `#/${section}`;
+  if (location.hash === hash) {
     route();
   } else {
-    location.hash = `#/${section}`;
+    location.hash = hash;
   }
 }
 
@@ -1092,11 +1267,22 @@ function route() {
   if (name === 'fontes') return renderSources();
   if (name === 'busca') return renderSearch(token);
 
+  if (name.startsWith('servico/')) {
+    state.section.audio = 'all';
+    state.section.sort = 'recent';
+    state.section.year = 'all';
+    state.section.kind = 'all';
+    state.section.service = 'all';
+    return renderServiceView(decodeURIComponent(name.split('/')[1] || ''), token);
+  }
+
   if (SECTIONS[name]) {
     state.section.audio = state.pendingAudio || 'all';
     state.pendingAudio = null;
     state.section.sort = 'recent';
     state.section.year = 'all';
+    state.section.service = 'all';
+    state.section.kind = 'all';
     return renderSection(name, token);
   }
 
@@ -1198,13 +1384,25 @@ function bindGlobal() {
     const rowMore = event.target.closest('.row-more');
     if (rowMore) {
       const target = ROW_TARGET[rowMore.dataset.row] || ['home', 'all'];
-      return navigate(target[0], target[1]);
+      return navigate(target[0], target[1], target[2]);
+    }
+
+    const serviceChip = event.target.closest('[data-service]');
+    if (serviceChip) {
+      state.section.service = serviceChip.dataset.service;
+      return rerenderSection();
+    }
+
+    const kindChip = event.target.closest('[data-kind]');
+    if (kindChip) {
+      state.section.kind = kindChip.dataset.kind;
+      return rerenderSection();
     }
 
     const chip = event.target.closest('[data-audio]');
     if (chip) {
       state.section.audio = chip.dataset.audio;
-      return renderSection(state.view, ++viewToken);
+      return rerenderSection();
     }
 
     const cardEl = event.target.closest('.card[data-id]');
