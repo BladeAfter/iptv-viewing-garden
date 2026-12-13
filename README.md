@@ -23,6 +23,22 @@ cd provider && node sync.js && npm start   # provedor, porta 8081
 
 O `provider/sync.js` lê o catálogo do portal (pasta acima) e gera `provider/data/catalog.json`.
 
+## Publicar na internet
+
+Um comando sobe as três partes atrás de um endereço HTTPS:
+
+```powershell
+.\deploy\start.ps1
+```
+
+O proxy de entrada (`deploy/proxy.mjs`, porta 8098) entrega o portal em `/` e o provedor em `/tv`, e o script abre um túnel Cloudflare (`https://....trycloudflare.com`). Também grava o endereço em `deploy/public-url.txt`.
+
+- Só rede local: `.\deploy\start.ps1 -NoTunnel`
+- Parar tudo: `.\deploy\stop.ps1`
+- Conferir: `https://SEU-ENDERECO/__deploy/health`
+
+Para endereço fixo (`https://lunyxplay.pp.ua`), o passo a passo do túnel nomeado está em [`deploy/README.md`](deploy/README.md).
+
 ## O que tem
 
 - Catálogo com **~159 mil títulos** (filmes, séries, doramas, animes e canais), com pôster, sinopse, nota e ano.
@@ -117,7 +133,9 @@ Se o IP do PC mudar, o app oferece **Procurar servidor na rede** na tela de erro
 
 O projeto é um servidor Node: precisa de um host que rode Node (PC, VPS, NAS, Docker, Render, Railway). Hospedagem estática (Lovable, GitHub Pages, Vercel static) não executa `server.js` e não serve o catálogo nem o proxy.
 
-Para HTTPS, coloque Caddy/Nginx na frente e aponte o domínio para a máquina. Os links de M3U e da API usam o host da requisição (`X-Forwarded-Host`/`X-Forwarded-Proto` quando houver proxy).
+Nesta máquina: `.\deploy\start.ps1` sobe portal, provedor, proxy de entrada e túnel HTTPS (ver [`deploy/README.md`](deploy/README.md)).
+
+Em VPS/NAS, use o `Dockerfile`/`docker-compose.yml` ou os dois `node server.js`, e coloque Caddy/Nginx/Cloudflare na frente. Os links de M3U, da API e do proxy usam o host da requisição (`X-Forwarded-Host`/`X-Forwarded-Proto`/`X-Forwarded-Prefix`), então funcionam atrás de proxy com prefixo.
 
 ## Limites
 

@@ -26,3 +26,10 @@ android/lunyx.keystore
 android/build/
 android/*.apk
 android/*.idsig
+
+# deploy
+deploy/bin/
+deploy/logs/
+deploy/tunnel.log
+deploy/tunnel.yml
+deploy/public-url.txt

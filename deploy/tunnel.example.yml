@@ -1,0 +1,21 @@
+# Tunel nomeado: endereco fixo no seu dominio.
+#
+# 1. Adicione o dominio no Cloudflare e troque os nameservers no registrador.
+# 2. cloudflared tunnel login
+# 3. cloudflared tunnel create lunyx-play
+#    -> anote o ID e o arquivo .json gerado em %USERPROFILE%\.cloudflared
+# 4. cloudflared tunnel route dns lunyx-play lunyxplay.pp.ua
+# 5. copie este arquivo para tunnel.yml, ajuste o ID e rode:
+#    .\deploy\bin\cloudflared.exe tunnel --config .\deploy\tunnel.yml run
+#
+# O proxy de entrada escuta em 8098 e separa portal (/) de provedor (/tv).
+
+tunnel: COLE-O-ID-DO-TUNEL
+credentials-file: C:\Users\SEU_USUARIO\.cloudflared\COLE-O-ID-DO-TUNEL.json
+
+ingress:
+  - hostname: lunyxplay.pp.ua
+    service: http://127.0.0.1:8098
+  - hostname: tv.lunyxplay.pp.ua
+    service: http://127.0.0.1:8098
+  - service: http_status:404
