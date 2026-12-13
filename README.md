@@ -1,26 +1,109 @@
-# Iptv Viewing Garden
+# Lunyx Play
 
-iptv crie um site
+Portal de streaming premium no navegador: **filmes, séries, doramas, animes e canais ao vivo** em um só catálogo, com player HLS, retomada, minha lista e app Android próprio.
 
-This project was built with [Lovable](https://lovable.dev).
+Sem painel administrativo, sem cadastro e sem build de front-end. O servidor é Node puro.
 
-**Live app**: https://iptv-viewing-garden.lovable.app
+## O que tem
 
-## Build with Lovable
+- Catálogo com **~159 mil títulos** (filmes, séries, doramas, animes e canais), com pôster, sinopse, nota e ano.
+- Linhas por serviço: **Netflix, Prime Video, Disney+, MAX, Globoplay, Apple TV+, Star+**.
+- Player com HLS (hls.js local, sem CDN), troca de áudio dublado/legendado, retomada automática e próximo episódio.
+- Proxy próprio (`/api/proxy`) para playlists, segmentos e chaves AES — resolve CORS e bloqueios de referência.
+- Conversão sob demanda (`/api/remux`, ffmpeg) para `.mkv`, `.avi`, `.ts`, `.mov`.
+- Separação automática por categoria e áudio, limpeza de tags (`1080p`, `[DUB]`, `WEB-DL`).
+- Agrupamento de episódios em temporadas (`S01E02`, `1x02`, `EP 12`).
+- Fontes M3U, Xtream Codes e AnimeFire, com cache local e fallback para a última cópia boa.
+- **APK** do app em `/baixar.html` e `/LunyxPlay.apk`, com descoberta automática do servidor na rede.
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/3186e958-c42c-4c05-a659-067532541773).
+## Rodar
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+```bash
+npm start
 ```
+
+Abra <http://localhost:8095>. Node 20+ e pronto, sem dependências.
+
+### Docker
+
+```bash
+docker compose up -d --build
+```
+
+O portal fica em `http://localhost:8095`. Os volumes guardam `data/cache` e `data/lists`.
+
+## Fontes
+
+O catálogo vem de `data/sources.json`. Cada fonte tem um tipo:
+
+| Tipo | Campos |
+|---|---|
+| `m3u` | `url` (link da lista) ou `file` (caminho em `data/lists/`) |
+| `xtream` | `host`, `username`, `password` |
+| `animefire` | embutido, sem configuração |
+
+Exemplo em `data/sources.example.json`. O arquivo real é criado no primeiro uso e pode conter credenciais do seu provedor — mantenha o repositório privado.
+
+Cache por fonte em `data/cache/`, com TTL de 2 h (Xtream) e 6 h (M3U/AnimeFire). `POST /api/refresh` relê tudo.
+
+## API
+
+| Rota | Função |
+|---|---|
+| `GET /api/home` | linhas da home, destaques e contadores |
+| `GET /api/catalog?section=&q=&audio=&year=&sort=&limit=&offset=` | catálogo paginado |
+| `GET /api/search?q=` | busca local + AnimeFire |
+| `GET /api/item/:id` | detalhe e episódios |
+| `GET /api/stream?ep=` | resolve a fonte do episódio |
+| `GET /api/proxy?u=` | proxy HLS/segmentos |
+| `GET /api/remux?u=` | remux via ffmpeg |
+| `GET /api/sources` | fontes e status |
+| `POST /api/sources` | adiciona fonte |
+| `DELETE /api/sources/:id` | remove fonte |
+
+## Configuração
+
+| Variável | Padrão | Função |
+|---|---|---|
+| `PORT` | `8095` | porta do portal |
+| `HOST` | `0.0.0.0` | interface |
+| `FFMPEG_PATH` | `ffmpeg` | caminho do executável |
+
+Para acessar do celular na mesma rede: `http://IP-DO-PC:8095`.
+
+## Estrutura
+
+```
+server.js               HTTP, rotas, estáticos
+lib/animefire.js        catálogo, detalhes e streams do AnimeFire
+lib/m3u.js              parser e normalização de M3U
+lib/xtream.js           cliente da API Xtream Codes
+lib/classify.js         categorias, áudio, ano, episódios
+lib/sources.js          fontes, cache, catálogo, busca e linhas da home
+lib/proxy.js            proxy HLS/segmentos com reescrita de playlist
+lib/remux.js            ffmpeg para containers fora do padrão do navegador
+data/sources.json       fontes configuradas
+data/cache/             catálogo lido de cada fonte
+data/lists/             cópia local de listas M3U
+public/                 portal (HTML/CSS/JS puro) e APK
+```
+
+## App Android
+
+`public/LunyxPlay.apk` (pacote `app.lunyx.play`) é um WebView do portal, em tela cheia. A página `/baixar.html` mostra o endereço atual do servidor e o download.
+
+Se o IP do PC mudar, o app oferece **Procurar servidor na rede** na tela de erro; ele varre a faixa local e encontra o portal.
+
+## Deploy
+
+O projeto é um servidor Node: precisa de um host que rode Node (PC, VPS, NAS, Docker, Render, Railway). Hospedagem estática (Lovable, GitHub Pages, Vercel static) não executa `server.js` e não serve o catálogo nem o proxy.
+
+Para HTTPS, coloque Caddy/Nginx na frente e aponte o domínio para a máquina. Os links de M3U e da API usam o host da requisição (`X-Forwarded-Host`/`X-Forwarded-Proto` quando houver proxy).
+
+## Limites
+
+- O navegador não toca todo container/codec. MKV/AVI passam pelo ffmpeg (remux `-c copy`); áudio AC-3/DTS pode ficar sem som no Chrome.
+- Legenda embutida em MKV (PGS) não aparece no player web.
+- Cada fonte precisa estar acessível pela máquina onde o portal roda.
+- Fonte fora do ar mantém o último cache bom; o vídeo ainda depende da origem.
+- O catálogo do AnimeFire depende do serviço estar no ar (cache de 6 h).

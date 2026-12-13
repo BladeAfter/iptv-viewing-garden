@@ -1,0 +1,9 @@
+node_modules
+npm-debug.log*
+data/cache
+data/lists
+data/*.tmp
+data/*.log
+.git
+.gitignore
+README.md

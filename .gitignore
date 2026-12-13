@@ -1,32 +1,16 @@
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
-
 node_modules
-dist
-dist-ssr
-.output
-.vinxi
-.tanstack/**
-.nitro
-*.local
+npm-debug.log*
 
-# Wrangler / Cloudflare
-.wrangler/
-.dev.vars
+# catálogo e listas baixadas (gerados em runtime)
+data/cache/*
+!data/cache/.gitkeep
+data/lists/*
+!data/lists/.gitkeep
+data/*.tmp
+data/*.log
 
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
+# sistema
 .DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
+Thumbs.db
+.vscode
+.idea

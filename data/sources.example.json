@@ -1,0 +1,22 @@
+[
+  {
+    "id": "iptv-org-br",
+    "type": "m3u",
+    "name": "Canais Brasil · iptv-org",
+    "url": "https://iptv-org.github.io/iptv/countries/br.m3u",
+    "liveOnly": true,
+    "builtin": true
+  },
+  {
+    "id": "animefire",
+    "type": "animefire",
+    "name": "AnimeFire · lançamentos e filmes",
+    "builtin": true
+  },
+  {
+    "id": "minha-lista",
+    "type": "m3u",
+    "name": "Minha lista",
+    "url": "http://servidor/get.php?username=USUARIO&password=SENHA&type=m3u_plus"
+  }
+]

@@ -1,0 +1,12 @@
+services:
+  lunyx-play:
+    build: .
+    container_name: lunyx-play
+    restart: unless-stopped
+    ports:
+      - "8095:8095"
+    environment:
+      PORT: 8095
+      FFMPEG_PATH: ffmpeg
+    volumes:
+      - ./data:/app/data
