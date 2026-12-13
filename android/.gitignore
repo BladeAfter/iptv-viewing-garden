@@ -1,0 +1,5 @@
+lunyx.keystore
+build/
+LunyxPlay.apk
+*.idsig
+*.apk

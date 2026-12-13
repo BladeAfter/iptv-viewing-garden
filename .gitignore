@@ -14,3 +14,15 @@ data/*.log
 Thumbs.db
 .vscode
 .idea
+
+# provedor
+provider/data/catalog.json
+provider/data/accounts.json
+provider/data/settings.json
+provider/node_modules
+
+# app android
+android/lunyx.keystore
+android/build/
+android/*.apk
+android/*.idsig

@@ -1,0 +1,468 @@
+package app.lunyx.play;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+public class MainActivity extends Activity {
+
+    private static final String PREFS = "lunyx";
+    private static final String KEY_URL = "url";
+    private static final String DEFAULT_URL = "http://192.168.1.10:8095";
+
+    private WebView web;
+    private FrameLayout root;
+    private ProgressBar progress;
+    private View errorView;
+    private EditText errorUrl;
+
+    private View customView;
+    private FrameLayout customContainer;
+    private WebChromeClient.CustomViewCallback customCallback;
+
+    private long lastBack = 0L;
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+        setContentView(root);
+
+        web = new WebView(this);
+        web.setBackgroundColor(Color.BLACK);
+        web.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(web);
+
+        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(100);
+        progress.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.rgb(124, 92, 255)));
+        FrameLayout.LayoutParams progressParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(3));
+        progressParams.gravity = Gravity.TOP;
+        progress.setLayoutParams(progressParams);
+        root.addView(progress);
+
+        buildErrorView();
+
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(true);
+        settings.setLoadWithOverviewMode(true);
+        settings.setUseWideViewPort(true);
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        settings.setUserAgentString(settings.getUserAgentString() + " LunyxPlay/1.0");
+        if (Build.VERSION.SDK_INT >= 26) settings.setSafeBrowsingEnabled(false);
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return false;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                progress.setVisibility(View.GONE);
+                hideError();
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request != null && request.isForMainFrame()) {
+                    showError();
+                }
+            }
+        });
+
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView view, int newProgress) {
+                progress.setProgress(newProgress);
+                progress.setVisibility(newProgress >= 100 || newProgress <= 0 ? View.GONE : View.VISIBLE);
+            }
+
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback callback) {
+                if (customView != null) {
+                    callback.onCustomViewHidden();
+                    return;
+                }
+                customView = view;
+                customCallback = callback;
+                customContainer = new FrameLayout(MainActivity.this);
+                customContainer.setBackgroundColor(Color.BLACK);
+                customContainer.setLayoutParams(new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT));
+                customContainer.addView(view, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT));
+                root.addView(customContainer);
+                web.setVisibility(View.GONE);
+                progress.setVisibility(View.GONE);
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                hideSystemBars();
+            }
+
+            @Override
+            public void onHideCustomView() {
+                exitFullscreen();
+            }
+        });
+
+        web.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                showUrlDialog();
+                return true;
+            }
+        });
+
+        hideSystemBars();
+        open(prefs().getString(KEY_URL, DEFAULT_URL));
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (web != null) web.onResume();
+        hideSystemBars();
+    }
+
+    @Override
+    protected void onPause() {
+        if (web != null) web.onPause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (web != null) {
+            root.removeView(web);
+            web.loadUrl("about:blank");
+            web.destroy();
+            web = null;
+        }
+        super.onDestroy();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemBars();
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (customView != null) {
+                exitFullscreen();
+                return true;
+            }
+            if (web != null && web.canGoBack()) {
+                web.goBack();
+                return true;
+            }
+            long now = System.currentTimeMillis();
+            if (now - lastBack < 2000L) {
+                return super.onKeyDown(keyCode, event);
+            }
+            lastBack = now;
+            Toast.makeText(this, "Toque outra vez para sair", Toast.LENGTH_SHORT).show();
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    private void exitFullscreen() {
+        if (customView == null) return;
+        root.removeView(customContainer);
+        web.setVisibility(View.VISIBLE);
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        customView = null;
+        customContainer = null;
+        WebChromeClient.CustomViewCallback callback = customCallback;
+        customCallback = null;
+        if (callback != null) callback.onCustomViewHidden();
+        hideSystemBars();
+    }
+
+    private void open(String raw) {
+        String url = raw == null ? "" : raw.trim();
+        if (url.isEmpty()) url = DEFAULT_URL;
+        if (!url.contains("://")) url = "http://" + url;
+        prefs().edit().putString(KEY_URL, url).apply();
+        hideError();
+        progress.setVisibility(View.VISIBLE);
+        progress.setProgress(0);
+        web.loadUrl(url);
+    }
+
+    private void showUrlDialog() {
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        input.setText(prefs().getString(KEY_URL, DEFAULT_URL));
+        input.setSelection(input.getText().length());
+
+        FrameLayout wrap = new FrameLayout(this);
+        int pad = dp(20);
+        wrap.setPadding(pad, dp(8), pad, 0);
+        wrap.addView(input, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        new AlertDialog.Builder(this)
+                .setTitle("Endereço do servidor")
+                .setView(wrap)
+                .setPositiveButton("Abrir", (dialog, which) -> open(input.getText().toString()))
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    private void buildErrorView() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setPadding(dp(28), dp(28), dp(28), dp(28));
+        box.setBackgroundColor(Color.rgb(10, 11, 16));
+        box.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        box.setVisibility(View.GONE);
+
+        TextView title = new TextView(this);
+        title.setText("Não abriu");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(22);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+        box.addView(title);
+
+        TextView hint = new TextView(this);
+        hint.setText("Confira se o servidor está ligado e se o endereço abaixo está certo.");
+        hint.setTextColor(Color.rgb(160, 163, 180));
+        hint.setTextSize(13);
+        hint.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hintParams.topMargin = dp(8);
+        box.addView(hint, hintParams);
+
+        errorUrl = new EditText(this);
+        errorUrl.setSingleLine(true);
+        errorUrl.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        errorUrl.setTextColor(Color.WHITE);
+        errorUrl.setTextSize(14);
+        errorUrl.setBackground(rounded(Color.rgb(22, 24, 32), Color.rgb(48, 52, 68), 14));
+        errorUrl.setPadding(dp(14), dp(12), dp(14), dp(12));
+        LinearLayout.LayoutParams urlParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        urlParams.topMargin = dp(18);
+        box.addView(errorUrl, urlParams);
+
+        Button connect = new Button(this);
+        connect.setText("Conectar");
+        connect.setAllCaps(false);
+        connect.setTextColor(Color.WHITE);
+        connect.setTextSize(15);
+        connect.setBackground(rounded(Color.rgb(124, 92, 255), Color.rgb(124, 92, 255), 14));
+        LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+        buttonParams.topMargin = dp(14);
+        connect.setOnClickListener(v -> open(errorUrl.getText().toString()));
+        box.addView(connect, buttonParams);
+
+        Button scan = new Button(this);
+        scan.setText("Procurar servidor na rede");
+        scan.setAllCaps(false);
+        scan.setTextColor(Color.rgb(190, 192, 210));
+        scan.setTextSize(14);
+        scan.setBackground(rounded(Color.rgb(18, 20, 28), Color.rgb(52, 56, 74), 14));
+        LinearLayout.LayoutParams scanParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(46));
+        scanParams.topMargin = dp(10);
+        scan.setOnClickListener(v -> discoverServer());
+        box.addView(scan, scanParams);
+
+        root.addView(box);
+        errorView = box;
+    }
+
+    private String localIpv4() {
+        try {
+            for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                for (InetAddress address : Collections.list(ni.getInetAddresses())) {
+                    if (address instanceof Inet4Address && address.isSiteLocalAddress()) {
+                        return address.getHostAddress();
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            /* sem rede */
+        }
+        return null;
+    }
+
+    private boolean probeServer(String base) {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(base + "/api/health").openConnection();
+            connection.setConnectTimeout(450);
+            connection.setReadTimeout(900);
+            connection.setUseCaches(false);
+            if (connection.getResponseCode() != 200) return false;
+            try (InputStream in = connection.getInputStream()) {
+                byte[] buffer = new byte[256];
+                int read = in.read(buffer);
+                if (read <= 0) return false;
+                String body = new String(buffer, 0, read, "UTF-8");
+                return body.contains("\"ok\":true");
+            }
+        } catch (Exception err) {
+            return false;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    private void discoverServer() {
+        Toast.makeText(this, "Procurando o servidor na rede...", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            String local = localIpv4();
+            if (local == null) {
+                runOnUiThread(() -> Toast.makeText(this, "Conecte o celular no mesmo Wi-Fi do PC", Toast.LENGTH_LONG).show());
+                return;
+            }
+            String prefix = local.substring(0, local.lastIndexOf('.') + 1);
+            ExecutorService pool = Executors.newFixedThreadPool(12);
+            AtomicBoolean found = new AtomicBoolean(false);
+            List<Future<?>> tasks = new ArrayList<>();
+            for (int i = 1; i <= 254; i += 1) {
+                final String ip = prefix + i;
+                if (ip.equals(local)) continue;
+                tasks.add(pool.submit(() -> {
+                    if (found.get()) return;
+                    String base = "http://" + ip + ":8095";
+                    if (probeServer(base) && found.compareAndSet(false, true)) {
+                        runOnUiThread(() -> {
+                            open(base);
+                            Toast.makeText(this, "Servidor encontrado: " + base, Toast.LENGTH_SHORT).show();
+                        });
+                    }
+                }));
+            }
+            pool.shutdown();
+            try {
+                pool.awaitTermination(25, TimeUnit.SECONDS);
+            } catch (InterruptedException ignored) {
+                /* segue */
+            }
+            for (Future<?> task : tasks) task.cancel(true);
+            if (!found.get()) {
+                runOnUiThread(() -> Toast.makeText(this, "Nenhum servidor encontrado. Confira se o PC está ligado e na mesma rede.", Toast.LENGTH_LONG).show());
+            }
+        }).start();
+    }
+
+    private void showError() {
+        errorUrl.setText(prefs().getString(KEY_URL, DEFAULT_URL));
+        errorView.setVisibility(View.VISIBLE);
+        progress.setVisibility(View.GONE);
+    }
+
+    private void hideError() {
+        if (errorView != null) errorView.setVisibility(View.GONE);
+    }
+
+    private GradientDrawable rounded(int fill, int stroke, int radius) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(fill);
+        shape.setCornerRadius(dp(radius));
+        shape.setStroke(dp(1), stroke);
+        return shape;
+    }
+
+    private void hideSystemBars() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                controller.setSystemBarsBehavior(
+                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                            | View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        }
+    }
+
+    private SharedPreferences prefs() {
+        return getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+}

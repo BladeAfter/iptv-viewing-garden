@@ -1,0 +1,7 @@
+{
+  "name": "Lunyx TV",
+  "port": 8081,
+  "publicUrl": "",
+  "timezone": "America/Sao_Paulo",
+  "maxConnectionsDefault": 3
+}

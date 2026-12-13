@@ -4,6 +4,25 @@ Portal de streaming premium no navegador: **filmes, séries, doramas, animes e c
 
 Sem painel administrativo, sem cadastro e sem build de front-end. O servidor é Node puro.
 
+## Repositório
+
+| Pasta | O que é |
+|---|---|
+| `/` | portal **Lunyx Play** (Node, porta 8095) — o site |
+| `provider/` | **Lunyx TV**: provedor Xtream Codes/M3U que serve o mesmo acervo (porta 8081) |
+| `android/` | código do APK **Lunyx Play** (WebView, tela cheia e descoberta do servidor na rede) |
+
+O APK pronto fica em `public/LunyxPlay.apk` e é servido em `/baixar.html`.
+
+Ordem de subida:
+
+```bash
+npm start                                  # portal, porta 8095
+cd provider && node sync.js && npm start   # provedor, porta 8081
+```
+
+O `provider/sync.js` lê o catálogo do portal (pasta acima) e gera `provider/data/catalog.json`.
+
 ## O que tem
 
 - Catálogo com **~159 mil títulos** (filmes, séries, doramas, animes e canais), com pôster, sinopse, nota e ano.

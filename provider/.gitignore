@@ -1,0 +1,5 @@
+node_modules/
+data/catalog.json
+data/accounts.json
+data/settings.json
+*.log
