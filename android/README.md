@@ -1,12 +1,12 @@
-# Lunyx Play — app Android
+# UltraVision — app Android
 
-App instalável que abre o **Lunyx Play** em tela cheia no celular. É um cliente WebView: toda a interface, catálogo e player continuam sendo os do portal, sem barra de navegador e sem distração.
+App instalável que abre o **UltraVision** em tela cheia no celular. É um cliente WebView: toda a interface, catálogo e player continuam sendo os do portal, sem barra de navegador e sem distração.
 
 - Pacote: `app.lunyx.play`
-- Versão: 1.4 (code 5)
+- Versão: 1.6 (code 7)
 - Android mínimo: 7.0 (API 24)
 - Alvo: Android 15 (API 35)
-- APK assinado: `LunyxPlay.apk`
+- APK assinado: `LunyxPlay.apk` (instala como **UltraVision**)
 
 ## Endereço
 
@@ -39,7 +39,7 @@ A tela de erro tem o botão **"Usar endereço público"**, que força a leitura 
 1. Copie `LunyxPlay.apk` para o celular (cabo USB, WhatsApp para si mesmo, Drive ou link direto).
 2. Abra o arquivo no celular.
 3. Se aparecer aviso, permita **instalar apps desconhecidos** para o app usado (Arquivos, Chrome).
-4. Instale e abra **Lunyx Play**.
+4. Instale e abra **UltraVision**.
 
 Funciona em Wi-Fi e em dados móveis, desde que o PC esteja ligado com o túnel de pé (`.\deploy\start.ps1 -Publicar`).
 

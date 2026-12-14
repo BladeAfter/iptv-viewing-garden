@@ -1,6 +1,6 @@
 # Lunyx TV
 
-Provedor IPTV proprio: pega o acervo que ja esta espelhado no Lunyx Play, numera tudo e entrega para qualquer app como **Xtream Codes** ou **lista M3U**. O servidor tambem faz o proxy dos streams, entao o cliente nunca ve a URL do provedor de origem.
+Provedor IPTV proprio: pega o acervo que ja esta espelhado no UltraVision, numera tudo e entrega para qualquer app como **Xtream Codes** ou **lista M3U**. O servidor tambem faz o proxy dos streams, entao o cliente nunca ve a URL do provedor de origem.
 
 Sem dependencias. Node 20+ e pronto.
 
@@ -18,7 +18,7 @@ O acervo atual: **1.485 canais**, **111.673 filmes**, **45.094 series** com **19
 
 ## Como funciona
 
-1. `sync.js` le o catalogo do Lunyx Play (pasta acima ou `PORTAL_DIR`) e gera `data/catalog.json` com IDs numericos, categorias e episodios. Os animes do AnimeFire entram com os episodios cadastrados, sem gravar links que expiram.
+1. `sync.js` le o catalogo do UltraVision (`../iptv-premium`) e gera `data/catalog.json` com IDs numericos, categorias e episodios. Os animes do AnimeFire entram com os episodios cadastrados, sem gravar links que expiram.
 2. `server.js` responde a API Xtream e a lista M3U, autenticando por usuario/senha.
 3. Cada stream (`/live`, `/movie`, `/series`) e buscado da origem pelo servidor com `Range`, User-Agent de navegador e proxy de playlist HLS (`/hls`). O cliente recebe o video do seu host, nao do provedor.
 4. Nos animes, o servidor resolve o link do episodio no AnimeFire no momento do play, escolhe legendado (ou dublado) e devolve o HLS pelo seu dominio.
@@ -27,7 +27,7 @@ O acervo atual: **1.485 canais**, **111.673 filmes**, **45.094 series** com **19
 ## Rodar
 
 ```powershell
-cd provider
+cd "D:\Documents\Projeto Padrão\lunyx-tv"
 node sync.js
 node manage.js add cliente1 senha123 30
 npm start
@@ -67,7 +67,7 @@ Sem senha no `add`, o script gera uma aleatoria e mostra. As contas ficam em `da
 http://IP-DO-SERVIDOR:8081/get.php?username=cliente1&password=senha123&type=m3u_plus
 ```
 
-## Usar o proprio provedor no Lunyx Play
+## Usar o proprio provedor no UltraVision
 
 Em **Fontes** do portal, conecte por link M3U:
 
@@ -100,9 +100,9 @@ O dominio so funciona quando o DNS aponta para esta maquina (ou para o tunel). E
 ## Estrutura
 
 ```text
-provider/
+lunyx-tv/
   server.js           API Xtream, M3U, proxy de streams e contas
-  sync.js             gera data/catalog.json a partir do Lunyx Play
+  sync.js             gera data/catalog.json a partir do UltraVision
   manage.js           cria, expira e remove contas
   lib/animefire.js    resolucao dos episodios e links do AnimeFire
   data/catalog.json   acervo numerado + origens Xtream para series sob demanda (gerado, ~90 MB)

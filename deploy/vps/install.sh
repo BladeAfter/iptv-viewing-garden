@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instala o Lunyx Play num servidor Linux (Ubuntu 22.04/24.04, Debian 12).
+# Instala o UltraVision num servidor Linux (Ubuntu 22.04/24.04, Debian 12/13).
 #
 #   sudo bash install.sh --source /tmp/lunyx-upload --domain meu.dominio.com
 #   sudo bash install.sh --source /tmp/lunyx-upload
@@ -57,7 +57,7 @@ if [ "$TOTAL_RAM_MB" -lt 3000 ] && [ ! -f /swapfile ]; then
 fi
 
 echo
-echo "  LUNYX PLAY - instalando"
+echo "  ULTRAVISION - instalando"
 echo "  RAM: ${TOTAL_RAM_MB} MB | heap portal: ${PORTAL_HEAP} MB | heap provedor: ${PROVIDER_HEAP} MB"
 echo
 
@@ -128,7 +128,7 @@ EOF
 write_unit "lunyx-portal" "$APP_DIR/iptv-premium" \
   "Environment=PORT=8095
 Environment=NODE_OPTIONS=--max-old-space-size=$PORTAL_HEAP" \
-  "server.js" "Lunyx Play - portal"
+  "server.js" "UltraVision - portal"
 
 write_unit "lunyx-provider" "$APP_DIR/lunyx-tv" \
   "Environment=PORT=8081
@@ -139,7 +139,7 @@ write_unit "lunyx-proxy" "$APP_DIR/iptv-premium" \
   "Environment=PROXY_PORT=8098
 Environment=PORTAL_PORT=8095
 Environment=PROVIDER_PORT=8081" \
-  "deploy/proxy.mjs" "Lunyx Play - proxy de entrada"
+  "deploy/proxy.mjs" "UltraVision - proxy de entrada"
 
 systemctl daemon-reload
 systemctl enable --now lunyx-portal >/dev/null

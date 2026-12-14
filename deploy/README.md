@@ -39,7 +39,7 @@ Atualizar só o endereço público depois de reiniciar o túnel:
 
 | Endereço | O que é |
 |---|---|
-| `https://<tunel>.trycloudflare.com/` | portal Lunyx Play |
+| `https://<tunel>.trycloudflare.com/` | portal UltraVision |
 | `https://<tunel>.trycloudflare.com/tv/health` | provedor |
 | `https://<tunel>.trycloudflare.com/__deploy/health` | estado do portal e do provedor |
 | `https://<tunel>.trycloudflare.com/tv/get.php?username=...&password=...&type=m3u_plus` | lista M3U |
@@ -96,7 +96,7 @@ O domínio `lunyxplayiptv.duckdns.org` aponta para o IP público `170.81.219.3`.
 
 | Porta externa | IP local | Porta interna | Serviço |
 |---|---|---|---|
-| `8095` | `192.168.1.10` | `8095` | Portal Lunyx Play |
+| `8095` | `192.168.1.10` | `8095` | Portal UltraVision |
 | `8098` | `192.168.1.10` | `8098` | Proxy de entrada (provedor em `/tv`) |
 
 ```powershell

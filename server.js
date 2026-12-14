@@ -275,7 +275,7 @@ const server = createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log('');
-  console.log('  LUNYX PLAY');
+  console.log('  ULTRAVISION');
   console.log(`  http://localhost:${PORT}`);
   console.log('  carregando catalogo...');
   console.log('');
