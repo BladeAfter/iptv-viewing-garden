@@ -1,147 +1,99 @@
-# Lunyx Play
+﻿# Lunyx Play
 
-Portal de streaming premium no navegador: **filmes, séries, doramas, animes e canais ao vivo** em um só catálogo, com player HLS, retomada, minha lista e app Android próprio.
+Portal de streaming premium para assistir no navegador: **animes de 2026 legendados e dublados, filmes de anime, canais ao vivo** e, se você conectar seu provedor, filmes dublados, doramas e séries. Sem painel de administração, sem cadastro, sem build de front-end.
 
-Sem painel administrativo, sem cadastro e sem build de front-end. O servidor é Node puro.
+O catálogo vem de quatro lugares:
 
-## Repositório
-
-| Pasta | O que é |
-|---|---|
-| `/` | portal **Lunyx Play** (Node, porta 8095) — o site |
-| `provider/` | **Lunyx TV**: provedor Xtream Codes/M3U que serve o mesmo acervo (porta 8081) |
-| `android/` | código do APK **Lunyx Play** (WebView, tela cheia e descoberta do servidor na rede) |
-
-O APK pronto fica em `public/LunyxPlay.apk` e é servido em `/baixar.html`.
-
-Ordem de subida:
-
-```bash
-npm start                                  # portal, porta 8095
-cd provider && node sync.js && npm start   # provedor, porta 8081
-```
-
-O `provider/sync.js` lê o catálogo do portal (pasta acima) e gera `provider/data/catalog.json`.
-
-## Publicar na internet
-
-Um comando sobe as três partes atrás de um endereço HTTPS:
-
-```powershell
-.\deploy\start.ps1
-```
-
-O proxy de entrada (`deploy/proxy.mjs`, porta 8098) entrega o portal em `/` e o provedor em `/tv`, e o script abre um túnel Cloudflare (`https://....trycloudflare.com`). Também grava o endereço em `deploy/public-url.txt`.
-
-- Só rede local: `.\deploy\start.ps1 -NoTunnel`
-- Parar tudo: `.\deploy\stop.ps1`
-- Conferir: `https://SEU-ENDERECO/__deploy/health`
-
-Para endereço fixo (`https://lunyxplay.pp.ua`), o passo a passo do túnel nomeado está em [`deploy/README.md`](deploy/README.md).
-
-## O que tem
-
-- Catálogo com **~159 mil títulos** (filmes, séries, doramas, animes e canais), com pôster, sinopse, nota e ano.
-- Linhas por serviço: **Netflix, Prime Video, Disney+, MAX, Globoplay, Apple TV+, Star+, Viki, AnimeFire**.
-- Filtro por origem em cada seção (filmes, séries, doramas, animes) e página própria de cada serviço, com contagem por tipo.
-- Player com HLS (hls.js local, sem CDN), troca de áudio dublado/legendado, retomada automática e próximo episódio.
-- Proxy próprio (`/api/proxy`) para playlists, segmentos e chaves AES — resolve CORS e bloqueios de referência.
-- Conversão sob demanda (`/api/remux`, ffmpeg) para `.mkv`, `.avi`, `.ts`, `.mov`.
-- Separação automática por categoria e áudio, limpeza de tags (`1080p`, `[DUB]`, `WEB-DL`).
-- Agrupamento de episódios em temporadas (`S01E02`, `1x02`, `EP 12`).
-- Fontes M3U, Xtream Codes e AnimeFire, com cache local e fallback para a última cópia boa.
-- **APK** do app em `/baixar.html` e `/LunyxPlay.apk`, com descoberta automática do servidor na rede.
+1. **AnimeFire (já conectado)** — lançamentos e catálogo atual, com episódios legendados e dublados, filmes de anime e player HLS em 480p/720p/1080p.
+2. **Canais Brasil · iptv-org (já conectado)** — 380+ canais abertos brasileiros, ao vivo.
+3. **Hentai Lândia (já conectado)** — hentai legendado em PT-BR, com episódios, capa e sinopse. Entra só na seção **Adulto → Hentai** (marcado como `Hentai` ou `Hentai · Sem Censura`); nunca aparece na home, nas seções normais ou na busca comum. Títulos com gênero ou nome minor-coded (colegiais, loli, shotacon etc.) ficam de fora do catálogo.
+4. **Sua fonte** — link M3U ou painel Xtream (usuário/senha). O portal lê a lista, separa os itens em Animes, Filmes, Doramas, Séries e Canais, marca dublado/legendado e agrupa episódios (`S01E02`, `1x02`, `EP 12`) em temporadas.
 
 ## Rodar
 
-```bash
+```powershell
+cd "D:\Documents\Projeto Padrão\iptv-premium"
 npm start
 ```
 
 Abra <http://localhost:8095>. Node 20+ e pronto, sem dependências.
 
-### Docker
+No Windows também dá duplo clique em `iniciar.cmd`.
 
-```bash
-docker compose up -d --build
-```
+## Assistir aos lançamentos
 
-O portal fica em `http://localhost:8095`. Os volumes guardam `data/cache` e `data/lists`.
+A home já abre com os animes de 2026, as linhas de legendados/dublados e os filmes de anime mais recentes. O filtro de ano na página de cada seção monta a lista a partir do catálogo (2026, 2025, 2024...).
 
-## Fontes
+O player tem:
 
-O catálogo vem de `data/sources.json`. Cada fonte tem um tipo:
+- **Áudio dublado/legendado** — quando o episódio tem as duas faixas, aparece o seletor no topo do player; a escolha fica salva.
+- **Retomada automática** de onde parou e **próximo episódio**.
+- **HLS** via hls.js, com o proxy do próprio portal.
 
-| Tipo | Campos |
+## Conectar seu provedor
+
+Em **Fontes**:
+
+| Modo | O que preencher |
 |---|---|
-| `m3u` | `url` (link da lista) ou `file` (caminho em `data/lists/`) |
-| `xtream` | `host`, `username`, `password` |
-| `animefire` | embutido, sem configuração |
+| Link M3U | URL completa da lista (`.../get.php?username=...&password=...&type=m3u_plus`) |
+| Xtream | Host (`http://servidor:8080`), usuário e senha |
+| Colar lista | O texto do arquivo `.m3u` |
 
-Exemplo em `data/sources.example.json`. O arquivo real é criado no primeiro uso e pode conter credenciais do seu provedor — mantenha o repositório privado.
+Marque **"Esta lista tem só canais ao vivo"** quando for o caso — evita que canais 24h sejam tratados como filme.
 
-Cache por fonte em `data/cache/`, com TTL de 2 h (Xtream) e 6 h (M3U/AnimeFire). `POST /api/refresh` relê tudo.
+O catálogo é lido uma vez e fica em cache (`data/cache/`). O botão **Sincronizar tudo** relê as fontes.
 
-## API
+Ao conectar por link, o portal guarda uma cópia local da lista em `data/lists/`. Se o link do provedor sair do ar, o catálogo continua abrindo pela cópia — os vídeos, claro, ainda precisam do provedor no ar para tocar.
 
-| Rota | Função |
-|---|---|
-| `GET /api/home` | linhas da home, destaques e contadores |
-| `GET /api/catalog?section=&q=&audio=&year=&sort=&limit=&offset=` | catálogo paginado |
-| `GET /api/search?q=` | busca local + AnimeFire |
-| `GET /api/item/:id` | detalhe e episódios |
-| `GET /api/stream?ep=` | resolve a fonte do episódio |
-| `GET /api/proxy?u=` | proxy HLS/segmentos |
-| `GET /api/remux?u=` | remux via ffmpeg |
-| `GET /api/sources` | fontes e status |
-| `POST /api/sources` | adiciona fonte |
-| `DELETE /api/sources/:id` | remove fonte |
+## O que o portal faz
 
-## Configuração
-
-| Variável | Padrão | Função |
-|---|---|---|
-| `PORT` | `8095` | porta do portal |
-| `HOST` | `0.0.0.0` | interface |
-| `FFMPEG_PATH` | `ffmpeg` | caminho do executável |
-
-Para acessar do celular na mesma rede: `http://IP-DO-PC:8095`.
+- **Player** com HLS (hls.js) e MP4, troca de áudio, retomada e próximo episódio.
+- **Proxy próprio** (`/api/proxy`) para playlists HLS, segmentos e chaves AES — resolve CORS e a maioria dos bloqueios de referência.
+- **Resolução sob demanda** (`/api/stream`) dos episódios do AnimeFire e do Hentai Lândia, com cache em memória.
+- **Proxy com referer** para os CDs do Hentai Lândia, então o player toca os MP4 mesmo com proteção de referência.
+- **Conversão sob demanda** (`/api/remux`, ffmpeg) para fontes `.mkv`, `.avi`, `.ts`, `.mov`.
+- **Separação automática** por categoria e áudio, com limpeza de tags (`1080p`, `[DUB]`, `WEB-DL`, etc.).
+- **Agrupamento de episódios** em temporadas, por nome (`S01E02`, `1x02`, `EP 12`, `Anime - 12`).
+- **Minha lista** e **Continuar assistindo** salvos no navegador (localStorage).
+- **Canais ao vivo** com logo do provedor.
+- **Busca** no catálogo local e no AnimeFire.
 
 ## Estrutura
 
 ```
-server.js               HTTP, rotas, estáticos
-lib/animefire.js        catálogo, detalhes e streams do AnimeFire
-lib/m3u.js              parser e normalização de M3U
-lib/xtream.js           cliente da API Xtream Codes
-lib/classify.js         categorias, áudio, ano, episódios
-lib/sources.js          fontes, cache, catálogo, busca e linhas da home
-lib/proxy.js            proxy HLS/segmentos com reescrita de playlist
-lib/remux.js            ffmpeg para containers fora do padrão do navegador
-data/sources.json       fontes configuradas
-data/cache/             catálogo lido de cada fonte
-data/lists/             cópia local de listas M3U
-public/                 portal (HTML/CSS/JS puro) e APK
+iptv-premium/
+  server.js               HTTP, rotas, estáticos
+  lib/animefire.js        catálogo, detalhes e streams do AnimeFire
+  lib/hentailandia.js     catálogo, detalhes e streams do Hentai Lândia
+  lib/m3u.js              parser e normalização de listas M3U
+  lib/xtream.js           cliente da API Xtream Codes
+  lib/classify.js         categorias, áudio, ano, episódios e agrupamento
+  lib/sources.js          fontes, cache, catálogo e busca
+  lib/proxy.js            proxy HLS/segmentos com reescrita de playlist
+  lib/remux.js            ffmpeg para containers fora do padrão do navegador
+  data/sources.json       suas fontes (criado no primeiro uso)
+  data/lists/             cópia local das listas M3U conectadas
+  data/cache/             catálogo lido de cada fonte
+  public/                 portal (HTML/CSS/JS puro)
 ```
 
-## App Android
+## Configuração
 
-`public/LunyxPlay.apk` (pacote `app.lunyx.play`) é um WebView do portal, em tela cheia. A página `/baixar.html` mostra o endereço atual do servidor e o download.
+Variáveis de ambiente (opcionais):
 
-Se o IP do PC mudar, o app oferece **Procurar servidor na rede** na tela de erro; ele varre a faixa local e encontra o portal.
+| Variável | Padrão | Função |
+|---|---|---|
+| `PORT` | `8095` | porta do portal |
+| `HOST` | `0.0.0.0` | interface (use `127.0.0.1` para só local) |
+| `FFMPEG_PATH` | `ffmpeg` | caminho do executável, se não estiver no PATH |
 
-## Deploy
-
-O projeto é um servidor Node: precisa de um host que rode Node (PC, VPS, NAS, Docker, Render, Railway). Hospedagem estática (Lovable, GitHub Pages, Vercel static) não executa `server.js` e não serve o catálogo nem o proxy.
-
-Nesta máquina: `.\deploy\start.ps1` sobe portal, provedor, proxy de entrada e túnel HTTPS (ver [`deploy/README.md`](deploy/README.md)).
-
-Em VPS/NAS, use o `Dockerfile`/`docker-compose.yml` ou os dois `node server.js`, e coloque Caddy/Nginx/Cloudflare na frente. Os links de M3U, da API e do proxy usam o host da requisição (`X-Forwarded-Host`/`X-Forwarded-Proto`/`X-Forwarded-Prefix`), então funcionam atrás de proxy com prefixo.
+Para acessar do celular na mesma rede: `http://IP-DO-PC:8095`.
 
 ## Limites
 
-- O navegador não toca todo container/codec. MKV/AVI passam pelo ffmpeg (remux `-c copy`); áudio AC-3/DTS pode ficar sem som no Chrome.
-- Legenda embutida em MKV (PGS) não aparece no player web.
-- Cada fonte precisa estar acessível pela máquina onde o portal roda.
-- Fonte fora do ar mantém o último cache bom; o vídeo ainda depende da origem.
-- O catálogo do AnimeFire depende do serviço estar no ar (cache de 6 h).
+- O navegador não toca todo container/codec. MKV/AVI passam pelo ffmpeg (remux `-c copy`); se o áudio for AC-3/DTS, pode não sair som no Chrome.
+- Legenda embutida em MKV (PGS) não é exibida no player web.
+- A lista do provedor precisa estar acessível pela máquina onde o portal roda.
+- Fonte fora do ar mostra o erro no cartão da fonte e mantém o último cache bom.
+- O catálogo do AnimeFire depende do serviço deles estar no ar; o cache local cobre seis horas.

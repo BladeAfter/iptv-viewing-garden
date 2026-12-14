@@ -824,8 +824,8 @@ async function resolveEpisode(item, episode) {
   if (!streams.length) throw new Error('Sem fonte disponível para este episódio');
 
   episode.sources = streams;
-  episode.container = 'm3u8';
   pickAudio(episode, item);
+  episode.container = /\.m3u8(\?|$)/i.test(String(episode.url || '')) ? 'm3u8' : null;
   return episode;
 }
 
