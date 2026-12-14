@@ -574,6 +574,9 @@ async function loadSectionPage(name, token, extra = {}) {
   if (state.section.kind !== 'all') params.set('kind', state.section.kind);
   if (state.section.audio !== 'all') params.set('audio', state.section.audio);
   if (state.section.year !== 'all') params.set('year', state.section.year);
+  if (name === 'adulto' && state.section.adultGenre && state.section.adultGenre !== 'all') {
+    params.set('genre', state.section.adultGenre);
+  }
 
   let data;
   try {
