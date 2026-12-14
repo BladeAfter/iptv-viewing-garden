@@ -142,13 +142,15 @@ async function handleApi(req, res, url) {
     const section = searchParams.get('section') || undefined;
     const kind = searchParams.get('kind') || undefined;
     const service = searchParams.get('service') || undefined;
+    const adult = searchParams.get('adult') || undefined;
+    const genre = searchParams.get('genre') || undefined;
     const audio = searchParams.get('audio') || undefined;
     const q = searchParams.get('q') || undefined;
     const year = searchParams.get('year') || undefined;
     const sort = searchParams.get('sort') || 'recent';
     const limit = Number(searchParams.get('limit') || 60);
     const offset = Number(searchParams.get('offset') || 0);
-    return json(res, 200, query({ section, kind, service, audio, q, year, sort, limit, offset }));
+    return json(res, 200, query({ section, kind, service, adult, genre, audio, q, year, sort, limit, offset }));
   }
 
   if (pathname === '/api/search' && req.method === 'GET') {

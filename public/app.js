@@ -7,7 +7,8 @@ const SECTIONS = {
   filme: { title: 'Filmes', intro: 'Longas de anime, com os lançamentos no topo.' },
   dorama: { title: 'Doramas', intro: 'Coreanos, japoneses e chineses, completos.' },
   serie: { title: 'Séries', intro: 'Temporadas e episódios organizados em sequência.' },
-  canal: { title: 'Canais ao vivo', intro: 'Grade aberta agora.' }
+  canal: { title: 'Canais ao vivo', intro: 'Grade aberta agora.' },
+  adulto: { title: 'Adulto', intro: 'Conteúdo adulto — apenas para maiores de 18 anos. Conteúdo com referência a menores está bloqueado.' }
 };
 
 const ROW_TARGET = {
@@ -55,6 +56,15 @@ const KIND_CHIPS = [
   ['dorama', 'Doramas']
 ];
 
+const ADULT_GENRE_CHIPS = [
+  ['all', 'Todos'],
+  ['hentai', 'Hentai'],
+  ['ia', 'IA'],
+  ['asiatico', 'Asiático'],
+  ['onlyfans', 'Onlyfans'],
+  ['brasileiro', 'Brasileiro']
+];
+
 const REMUX_EXT = new Set(['mkv', 'avi', 'ts', 'wmv', 'flv', 'm2ts', 'mpg', 'mpeg', 'mov']);
 
 const state = {
@@ -67,6 +77,7 @@ const state = {
     year: 'all',
     service: 'all',
     kind: 'all',
+    adultGenre: 'all',
     services: [],
     offset: 0,
     total: 0,
@@ -414,6 +425,17 @@ function kindChipsHTML() {
     </div>`;
 }
 
+function adultGenreChipsHTML() {
+  const genre = state.section.adultGenre || 'all';
+  return `<span class="filter-label">Gênero adulto</span>
+    <div class="chips" id="adult-genre-chips">
+      ${ADULT_GENRE_CHIPS.map(
+        ([value, label]) =>
+          `<button class="chip-btn ${genre === value ? 'active' : ''}" data-adult-genre="${value}">${label}</button>`
+      ).join('')}
+    </div>`;
+}
+
 function filtersHTML(name) {
   if (name === 'canal') return '';
   if (name === 'servico') {
@@ -424,6 +446,19 @@ function filtersHTML(name) {
     <div class="filters">
       <span class="filter-label">Áudio</span>
       ${audioChipsHTML()}
+    </div>`;
+  }
+  if (name === 'adulto') {
+    return `<div class="filters">
+      ${adultGenreChipsHTML()}
+      ${kindChipsHTML()}
+    </div>
+    <div class="filters">
+      <span class="filter-label">Áudio</span>
+      ${audioChipsHTML()}
+    </div>
+    <div class="filters">
+      ${selectsHTML()}
     </div>`;
   }
   return `<div class="filters">
@@ -444,6 +479,14 @@ function bindSectionControls(token) {
   $('#year-select')?.addEventListener('change', (event) => {
     state.section.year = event.target.value;
     rerenderSection();
+  });
+
+  $('#adult-genre-chips')?.addEventListener('click', (event) => {
+    const chip = event.target.closest('[data-adult-genre]');
+    if (chip) {
+      state.section.adultGenre = chip.dataset.adultGenre;
+      rerenderSection();
+    }
   });
 }
 
@@ -1283,6 +1326,7 @@ function route() {
     state.section.year = 'all';
     state.section.service = 'all';
     state.section.kind = 'all';
+    if (name === 'adulto') state.section.adultGenre = 'all';
     return renderSection(name, token);
   }
 
@@ -1316,7 +1360,7 @@ function updateChrome() {
 
   $$('.nav-link[data-view]').forEach((link) => {
     const view = link.dataset.view;
-    if (['anime', 'filme', 'dorama', 'serie', 'canal'].includes(view)) {
+    if (['anime', 'filme', 'dorama', 'serie', 'canal', 'adulto'].includes(view)) {
       const count = home.counts[view] || 0;
       link.style.display = count ? '' : 'none';
     }
