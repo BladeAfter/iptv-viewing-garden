@@ -114,7 +114,7 @@ O portal é servido por um processo: com o PC desligado, nada responde em casa. 
 
 ### O que você precisa
 
-Um servidor Linux (Ubuntu 22.04/24.04 ou Debian 12), acesso root por SSH e, de preferência, um domínio apontando para o IP dele. Serve qualquer VPS; o **Oracle Cloud Always Free** (ARM, 4 vCPU / 24 GB) roda isso de graça e sobra memória.
+Um servidor Linux (Ubuntu 22.04/24.04, Debian 12/13), acesso root por SSH e, de preferência, um domínio apontando para o IP dele. Serve qualquer VPS; o **Oracle Cloud Always Free** (ARM, 4 vCPU / 24 GB) roda isso de graça. Testado também numa VPS de **1 GB de RAM** com swap de 2 GB — funciona, mas 2 GB deixa folga.
 
 ### Instalar
 
@@ -124,15 +124,17 @@ No Windows, com o projeto em `D:\Documents\Projeto Padrão`:
 .\deploy\vps\upload.ps1 -Server 203.0.113.10 -Domain lunyxplay.pp.ua
 ```
 
-O script empacota portal e provedor (~240 MB, inclui catálogo e caches), envia por `scp` e roda a instalação no servidor. Sem `-Domain`, o portal atende em `http://IP-DO-SERVIDOR`.
+O script empacota portal e provedor (~45 MB compactado, com catálogo e caches), envia por `scp` e roda a instalação no servidor. Sem `-Domain`, o portal atende em `http://IP-DO-SERVIDOR`.
 
-Ele instala Node 22 e Caddy, cria o usuário `lunyx`, registra três serviços systemd (`lunyx-portal`, `lunyx-provider`, `lunyx-proxy`), gera o catálogo do provedor se faltar, configura HTTPS automático e libera 22/80/443 no firewall.
+Sem domínio próprio, use o truque do `sslip.io`: `189-91-43-182.sslip.io` resolve sozinho para `189.91.43.182` e o Caddy emite HTTPS normalmente.
+
+Ele instala Node 22 e Caddy, cria swap quando a RAM é menor que 3 GB, cria o usuário `lunyx`, registra três serviços systemd (`lunyx-portal`, `lunyx-provider`, `lunyx-proxy`), gera o catálogo do provedor se faltar, configura HTTPS automático e libera 22/80/443 no firewall.
 
 | Endereço | O que é |
 |---|---|
 | `https://dominio/` | portal |
 | `https://dominio/tv/...` | provedor Xtream/M3U |
-| `https://dominio/__deploy/health` | saúde dos serviços |
+| `https://dominio/api/health` | saúde do portal |
 
 Logs: `journalctl -u lunyx-portal -f`, `journalctl -u lunyx-provider -f`.
 
@@ -148,8 +150,8 @@ Todos os aparelhos que já têm o app passam a abrir o servidor no próximo star
 
 ### Observações
 
-- Duck DNS não serve para HTTPS: `*.duckdns.org` não é seu domínio, então o Caddy não emite certificado. Com Duck DNS use `http://lunyxplayiptv.duckdns.org` (apontando para o IP do servidor). Com domínio próprio, HTTPS automático.
-- Mínimo real: 2 GB de RAM (portal + provedor). 4 GB deixa folga; o portal carrega ~158 mil itens em memória.
+- Duck DNS funciona para HTTPS desde que o registro A aponte para o IP do servidor: o Caddy valida por HTTP-01 e emite o certificado. Com domínio próprio, igual.
+- Mínimo testado: 1 GB de RAM com swap de 2 GB. Recomendado: 2 GB ou mais; o portal carrega ~159 mil itens em memória.
 - O túnel Cloudflare continua útil como atalho a partir do PC, mas deixa de ser necessário quando o servidor está no ar.
 
 ## Serviço no boot (opcional)

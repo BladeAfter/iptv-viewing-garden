@@ -37,15 +37,28 @@ if [ "$TOTAL_RAM_MB" -ge 6000 ]; then
   PROVIDER_HEAP=4096
 elif [ "$TOTAL_RAM_MB" -ge 3000 ]; then
   PORTAL_HEAP=2048
-  PROVIDER_HEAP=2048
-else
-  PORTAL_HEAP=1024
+  PROVIDER_HEAP=1536
+elif [ "$TOTAL_RAM_MB" -ge 1800 ]; then
+  PORTAL_HEAP=1536
   PROVIDER_HEAP=1024
+else
+  PORTAL_HEAP=768
+  PROVIDER_HEAP=512
+fi
+
+if [ "$TOTAL_RAM_MB" -lt 3000 ] && [ ! -f /swapfile ]; then
+  echo "    criando swap de 2 GB"
+  fallocate -l 2G /swapfile 2>/dev/null || dd if=/dev/zero of=/swapfile bs=1M count=2048 status=none
+  chmod 600 /swapfile
+  mkswap /swapfile >/dev/null
+  swapon /swapfile 2>/dev/null || true
+  grep -q '^/swapfile' /etc/fstab 2>/dev/null || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  sysctl -w vm.swappiness=30 >/dev/null 2>&1 || true
 fi
 
 echo
 echo "  LUNYX PLAY - instalando"
-echo "  RAM: ${TOTAL_RAM_MB} MB | heap portal: ${PORTAL_HEAP} MB"
+echo "  RAM: ${TOTAL_RAM_MB} MB | heap portal: ${PORTAL_HEAP} MB | heap provedor: ${PROVIDER_HEAP} MB"
 echo
 
 echo "1/9 pacotes base"
@@ -54,9 +67,16 @@ apt-get update -y -qq
 apt-get install -y -qq curl ca-certificates gnupg rsync ufw tar apt-transport-https >/dev/null
 
 echo "2/9 node 22"
-if ! command -v node >/dev/null 2>&1 || [ "$(node -p 'process.versions.node.split(\".\")[0]' 2>/dev/null || echo 0)" -lt 20 ]; then
-  curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null
-  apt-get install -y -qq nodejs >/dev/null
+node_major() { node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0; }
+if ! command -v node >/dev/null 2>&1 || [ "$(node_major)" -lt 20 ]; then
+  if curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null 2>&1; then
+    apt-get install -y -qq nodejs >/dev/null 2>&1 || true
+  fi
+  if ! command -v node >/dev/null 2>&1 || [ "$(node_major)" -lt 20 ]; then
+    rm -f /etc/apt/sources.list.d/nodesource.list
+    apt-get update -y -qq
+    apt-get install -y -qq nodejs >/dev/null
+  fi
 fi
 echo "    node $(node --version)"
 
@@ -75,7 +95,7 @@ id -u "$SERVICE_USER" >/dev/null 2>&1 || useradd --system --home "$APP_DIR" --sh
 mkdir -p "$APP_DIR"
 rsync -a --delete \
   --exclude 'node_modules' --exclude 'build' --exclude '.git' \
-  --exclude 'logs' --exclude '*.log' \
+  --exclude 'logs' --exclude '*.log' --exclude 'deploy/bin' \
   "$SOURCE/iptv-premium" "$SOURCE/lunyx-tv" "$APP_DIR/"
 chown -R "$SERVICE_USER:$SERVICE_USER" "$APP_DIR"
 
@@ -177,11 +197,20 @@ ufw allow 443/udp >/dev/null 2>&1 || true
 yes | ufw enable >/dev/null 2>&1 || true
 
 IP=$(curl -fsS --max-time 5 https://api.ipify.org || echo "SEU-IP")
+if [ -n "$DOMAIN" ]; then
+  PORTAL_URL="https://$DOMAIN"
+  PROVIDER_URL="https://$DOMAIN/tv"
+  HEALTH_URL="https://$DOMAIN/api/health"
+else
+  PORTAL_URL="http://$IP"
+  PROVIDER_URL="http://$IP/tv"
+  HEALTH_URL="http://$IP/api/health"
+fi
 echo
 echo "  pronto"
-echo "  portal:   ${DOMAIN:+https://$DOMAIN}${DOMAIN:-http://$IP}"
-echo "  provedor: ${DOMAIN:+https://$DOMAIN/tv}${DOMAIN:-http://$IP/tv}"
-echo "  health:   ${DOMAIN:+https://$DOMAIN}${DOMAIN:-http://$IP}/__deploy/health"
+echo "  portal:   $PORTAL_URL"
+echo "  provedor: $PROVIDER_URL"
+echo "  health:   $HEALTH_URL"
 echo
 echo "  logs: journalctl -u lunyx-portal -f"
 echo "        journalctl -u lunyx-provider -f"

@@ -43,6 +43,8 @@ if (-not $SkipUpload) {
     --exclude '*/build' `
     --exclude '.git' `
     --exclude 'deploy/logs' `
+    --exclude 'deploy/bin' `
+    --exclude '*/deploy/bin' `
     --exclude '*.log' `
     -C $base 'iptv-premium' 'lunyx-tv'
   if ($LASTEXITCODE -ne 0) { throw 'tar falhou' }
