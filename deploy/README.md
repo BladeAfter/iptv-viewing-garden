@@ -65,18 +65,40 @@ O `trycloudflare.com` e temporario: muda a cada reinicio. Para usar `lunyxplay.p
 
 Depois disso, `https://lunyxplay.pp.ua` abre o portal e `https://lunyxplay.pp.ua/tv/...` serve o provedor, com HTTPS valido.
 
-## Duck DNS (alternativa simples)
+## Duck DNS (endereço já configurado)
 
-Se preferir não usar Cloudflare, pode expor direto via Duck DNS:
+O domínio `lunyxplayiptv.duckdns.org` já está criado no painel do Duck DNS (conta `coutoallan261@gmail.com`) e aponta para o IP público `170.81.219.3` (atualizado automaticamente via script/cron).
 
-1. No painel do Duck DNS (duckdns.org), crie o domínio `lunyxplayiptv.duckdns.org` com o token da sua conta.
-2. Atualize o IP para o IP público da máquina (exemplo: `170.81.219.3`):
+Para expor o portal na internet, faltam apenas dois passos nesta máquina:
 
-   ```powershell
-   https://www.duckdns.org/update?domains=lunyxplayiptv&token=SEU_TOKEN&ip=SEU_IP_PUBLICO
-   ```
+### 1. Redirecionar portas no roteador
 
-3. Abra/redirecione as portas no roteador:
+Abra as portas no roteador, apontando para o IP local da máquina (`192.168.1.10`):
+
+| Porta externa | IP local | Porta interna | Serviço |
+|---|---|---|---|
+| `8095` | `192.168.1.10` | `8095` | Portal Lunyx Play |
+| `8098` | `192.168.1.10` | `8098` | Proxy de entrada (provedor em `/tv`) |
+
+### 2. Subir os servidores
+
+```powershell
+.\deploy\start.ps1 -NoTunnel
+```
+
+Depois disso:
+
+- Portal: `http://lunyxplayiptv.duckdns.org:8095`
+- Provedor/M3U/Xtream: `http://lunyxplayiptv.duckdns.org:8098/tv/...`
+- Health: `http://lunyxplayiptv.duckdns.org:8098/__deploy/health`
+
+O portal detecta o host da requisição via `X-Forwarded-Host`/`Host`, então as listas M3U, links Xtream e o player funcionam com o domínio Duck DNS automaticamente.
+
+Aviso: sem Cloudflare o tráfego vai em **HTTP** (não criptografado) até o seu roteador. Se quiser HTTPS, use o tunel nomeado do Cloudflare descrito acima.
+
+## Endereco fixo no seu dominio (Cloudflare)
+
+O `trycloudflare.com` e temporario: muda a cada reinicio. Para usar `lunyxplay.pp.ua`:
    - `8095` → portal (http://lunyxplayiptv.duckdns.org:8095)
    - `8098` → proxy de entrada (http://lunyxplayiptv.duckdns.org:8098, provedor em /tv)
 
