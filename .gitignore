@@ -9,6 +9,11 @@ data/lists/*
 data/*.tmp
 data/*.log
 
+# contas, sessoes e credenciais do portal (gerados em runtime)
+data/accounts.json
+data/session-secret
+data/admin-inicial.txt
+
 # sistema
 .DS_Store
 Thumbs.db

@@ -52,6 +52,8 @@ node manage.js remove cliente1
 
 Sem senha no `add`, o script gera uma aleatoria e mostra. As contas ficam em `data/accounts.json`; o servidor recarrega em ate 3 segundos, sem reiniciar.
 
+Contas criadas pelo painel do UltraVision entram com `source: "ultravision"` e `maxConnections: 2`; o portal reescreve o arquivo preservando as contas locais. A flag `adult` controla o conteudo adulto: sem ela, as categorias marcadas como adultas (Adultos +18, Onlyfans, XXX - Adultos) somem da API Xtream e da M3U e os streams adultos respondem 403.
+
 ## Configurar no celular, TV ou PC
 
 **Xtream Codes** (IPTV Smarters, TiviMate, GSE, SS IPTV etc.):

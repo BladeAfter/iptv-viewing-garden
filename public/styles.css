@@ -176,6 +176,31 @@ button { cursor: pointer; }
 .icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .icon-btn:hover { background: rgba(255, 255, 255, 0.08); }
 
+.account-box { display: flex; align-items: center; gap: 8px; }
+.account-box[hidden] { display: none; }
+.account-chip {
+  display: flex; align-items: center; gap: 9px;
+  padding: 4px 11px 4px 4px; min-width: 0;
+  border-radius: 12px; border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+}
+.account-chip:hover { border-color: var(--line-strong); }
+.account-avatar {
+  width: 30px; height: 30px; flex: none; border-radius: 9px;
+  display: grid; place-items: center;
+  font-size: 12px; font-weight: 800; color: #fff;
+  background: linear-gradient(135deg, #8b5cf6, #2563eb);
+  box-shadow: 0 6px 16px rgba(109, 40, 217, 0.35);
+}
+.account-meta { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.account-meta b { font-size: 12px; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-meta small { font-size: 10px; color: var(--muted); white-space: nowrap; }
+.account-box .icon-btn { width: 34px; height: 34px; border-radius: 9px; }
+@media (max-width: 760px) {
+  .account-meta { display: none; }
+  .account-chip { padding: 3px; border-radius: 10px; }
+}
+
 .only-mobile { display: none; }
 
 /* ── Views ───────────────────────────────────────────────── */

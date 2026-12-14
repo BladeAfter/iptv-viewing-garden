@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#05060c">
+  <meta name="robots" content="noindex">
+  <title>Criar painel · UltraVision</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/conta.css">
+</head>
+<body class="auth-body">
+  <main class="auth-wrap">
+    <section class="auth-card" id="card">
+      <a class="brand" href="/" aria-label="UltraVision">
+        <img src="/favicon.svg" alt="" width="38" height="38">
+        <span class="brand-text"><b>ULTRA</b><i>VISION</i></span>
+      </a>
+
+      <h1>Criar seu painel</h1>
+      <p class="sub">Cadastre-se com email e senha. O administrador precisa aprovar o cadastro antes do primeiro acesso.</p>
+
+      <div class="alert bad" id="alert" role="alert"></div>
+
+      <form id="signup-form" novalidate>
+        <div class="field">
+          <label for="name">Nome (opcional)</label>
+          <input class="input" id="name" name="name" type="text" autocomplete="name" placeholder="Seu nome ou empresa">
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input class="input" id="email" name="email" type="email" autocomplete="email" placeholder="voce@email.com" required>
+        </div>
+        <div class="field">
+          <label for="password">Senha</label>
+          <input class="input" id="password" name="password" type="password" autocomplete="new-password" placeholder="Mínimo 8 caracteres" required>
+        </div>
+        <div class="field">
+          <label for="confirm">Confirmar senha</label>
+          <input class="input" id="confirm" name="confirm" type="password" autocomplete="new-password" placeholder="Repita a senha" required>
+        </div>
+        <button class="btn primary block" id="submit" type="submit">Enviar cadastro</button>
+      </form>
+
+      <div class="auth-links">
+        <a href="/painel">Já tenho painel · entrar</a>
+        <a href="/entrar">Área do cliente</a>
+      </div>
+
+      <div class="auth-note">
+        Cada painel novo começa com <b>5 créditos grátis</b> após a aprovação. Cada crédito libera <b>1 mês de acesso</b> para um cliente (2 acessos simultâneos, 1 por IP).
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    const card = document.getElementById('card');
+    const form = document.getElementById('signup-form');
+    const alertBox = document.getElementById('alert');
+    const submit = document.getElementById('submit');
+
+    function showError(message) {
+      alertBox.textContent = message;
+      alertBox.classList.add('show');
+    }
+
+    (async () => {
+      try {
+        const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const role = data.session?.role;
+        if (role === 'panel' || role === 'admin') location.replace('/painel');
+        else if (role === 'client') location.replace('/');
+      } catch {
+        /* segue para o formulario */
+      }
+    })();
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      alertBox.classList.remove('show');
+      const name = document.getElementById('name').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const confirm = document.getElementById('confirm').value;
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return showError('Informe um email válido.');
+      if (password.length < 8) return showError('A senha precisa ter pelo menos 8 caracteres.');
+      if (password !== confirm) return showError('As senhas não são iguais.');
+
+      submit.disabled = true;
+      submit.textContent = 'Enviando...';
+      try {
+        const res = await fetch('/api/auth/signup', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name, email, password })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Não foi possível enviar o cadastro.');
+        card.innerHTML = `
+          <a class="brand" href="/" aria-label="UltraVision">
+            <img src="/favicon.svg" alt="" width="38" height="38">
+            <span class="brand-text"><b>ULTRA</b><i>VISION</i></span>
+          </a>
+          <div class="auth-success">
+            <div class="check">✓</div>
+            <h2>Cadastro enviado</h2>
+            <p>Seu painel começa com <b>5 créditos grátis</b> assim que o administrador aprovar o cadastro. Entre com <b>${email.replace(/</g, '&lt;')}</b> e sua senha em <b>/painel</b>.</p>
+            <a class="btn primary block" href="/painel">Ir para o login do painel</a>
+          </div>
+          <div class="auth-links" style="justify-content:center">
+            <a href="/entrar">Voltar para a área do cliente</a>
+          </div>
+        `;
+      } catch (err) {
+        showError(err.message || 'Não foi possível enviar o cadastro.');
+        submit.disabled = false;
+        submit.textContent = 'Enviar cadastro';
+      }
+    });
+  </script>
+</body>
+</html>

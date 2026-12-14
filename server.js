@@ -18,6 +18,30 @@ import {
 } from './lib/sources.js';
 import { decodeTarget, proxyStream } from './lib/proxy.js';
 import { remuxToBrowser } from './lib/remux.js';
+import {
+  changePassword,
+  clearSessionCookie,
+  clientIp,
+  createClient,
+  createPanel,
+  decidePanel,
+  deleteClient,
+  ensureStore,
+  isAdultAllowed,
+  isSecure,
+  login,
+  logout,
+  overview,
+  publicSession,
+  readSession,
+  resetPanelPassword,
+  revokeSession,
+  sessionCookie,
+  setCredits,
+  signup,
+  syncProvider,
+  updateClient
+} from './lib/auth.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)));
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -39,6 +63,12 @@ const MIME = {
   '.apk': 'application/vnd.android.package-archive'
 };
 
+const PAGE_ALIASES = {
+  '/entrar': '/entrar.html',
+  '/cadastro': '/cadastro.html',
+  '/painel': '/painel.html'
+};
+
 function json(res, status, payload) {
   const body = JSON.stringify(payload);
   res.writeHead(status, {
@@ -47,6 +77,15 @@ function json(res, status, payload) {
     'access-control-allow-origin': '*'
   });
   res.end(body);
+}
+
+function redirect(res, location) {
+  res.writeHead(302, { location, 'cache-control': 'no-store' });
+  res.end();
+}
+
+function fail(res, err) {
+  return json(res, Number(err?.status) || 400, { error: err?.message || 'Erro inesperado' });
 }
 
 function originOf(req) {
@@ -67,7 +106,9 @@ async function readBody(req) {
   try {
     return JSON.parse(raw);
   } catch {
-    throw new Error('JSON invalido');
+    const err = new Error('JSON invalido');
+    err.status = 400;
+    throw err;
   }
 }
 
@@ -121,9 +162,164 @@ async function serveStatic(req, res, pathname) {
 
   res.writeHead(200, {
     'content-type': MIME[ext] || 'application/octet-stream',
-    'cache-control': 'no-cache'
+    'cache-control': 'no-cache',
+    'x-frame-options': 'SAMEORIGIN',
+    'referrer-policy': 'strict-origin-when-cross-origin'
   });
   res.end(data);
+}
+
+async function requireSession(req, res, roles) {
+  const session = await readSession(req);
+  if (!session) {
+    json(res, 401, { error: 'Faça login para continuar', code: 'auth' });
+    return null;
+  }
+  if (roles && !roles.includes(session.role)) {
+    json(res, 403, { error: 'Sua conta não tem permissão para isso' });
+    return null;
+  }
+  return session;
+}
+
+async function handleAuth(req, res, url) {
+  const { pathname } = url;
+
+  if (pathname === '/api/auth/me' && req.method === 'GET') {
+    const session = await readSession(req);
+    return json(res, 200, { ok: true, session: session ? publicSession(session) : null });
+  }
+
+  if (pathname === '/api/auth/login' && req.method === 'POST') {
+    const body = await readBody(req);
+    try {
+      const result = await login({
+        mode: body.mode === 'panel' ? 'panel' : 'client',
+        identifier: body.identifier || body.username || body.email,
+        password: body.password,
+        ip: clientIp(req),
+        ua: req.headers['user-agent']
+      });
+      res.setHeader('set-cookie', sessionCookie(result.token, result.maxAge, isSecure(req)));
+      return json(res, 200, { ok: true, session: result.session });
+    } catch (err) {
+      return fail(res, err);
+    }
+  }
+
+  if (pathname === '/api/auth/signup' && req.method === 'POST') {
+    const body = await readBody(req);
+    try {
+      const panel = await signup({ email: body.email, password: body.password, name: body.name });
+      return json(res, 200, { ok: true, panel });
+    } catch (err) {
+      return fail(res, err);
+    }
+  }
+
+  if (pathname === '/api/auth/logout' && req.method === 'POST') {
+    logout(req);
+    res.setHeader('set-cookie', clearSessionCookie(isSecure(req)));
+    return json(res, 200, { ok: true });
+  }
+
+  return false;
+}
+
+async function handlePanel(req, res, url) {
+  const { pathname } = url;
+
+  if (pathname === '/api/panel/overview' && req.method === 'GET') {
+    const session = await requireSession(req, res, ['admin', 'panel']);
+    if (!session) return;
+    try {
+      return json(res, 200, await overview(session));
+    } catch (err) {
+      return fail(res, err);
+    }
+  }
+
+  if (pathname === '/api/panel/clients' && req.method === 'POST') {
+    const session = await requireSession(req, res, ['admin', 'panel']);
+    if (!session) return;
+    try {
+      return json(res, 200, await createClient(session, await readBody(req)));
+    } catch (err) {
+      return fail(res, err);
+    }
+  }
+
+  if (pathname.startsWith('/api/panel/clients/')) {
+    const session = await requireSession(req, res, ['admin', 'panel']);
+    if (!session) return;
+    const id = decodeURIComponent(pathname.slice('/api/panel/clients/'.length));
+    try {
+      if (req.method === 'DELETE') {
+        return json(res, 200, await deleteClient(session, id));
+      }
+      if (req.method === 'POST') {
+        return json(res, 200, await updateClient(session, id, await readBody(req)));
+      }
+    } catch (err) {
+      return fail(res, err);
+    }
+  }
+
+  if (pathname === '/api/panel/panels' && req.method === 'POST') {
+    const session = await requireSession(req, res, ['admin']);
+    if (!session) return;
+    try {
+      return json(res, 200, await createPanel(session, await readBody(req)));
+    } catch (err) {
+      return fail(res, err);
+    }
+  }
+
+  const panelAction = pathname.match(
+    /^\/api\/panel\/panels\/([^/]+)\/(approve|reject|block|unblock|credits|password)$/
+  );
+  if (panelAction) {
+    const session = await requireSession(req, res, ['admin']);
+    if (!session) return;
+    const id = decodeURIComponent(panelAction[1]);
+    const action = panelAction[2];
+    try {
+      if (action === 'credits') {
+        return json(res, 200, await setCredits(session, id, await readBody(req)));
+      }
+      if (action === 'password') {
+        const body = await readBody(req);
+        return json(res, 200, await resetPanelPassword(session, id, body.password));
+      }
+      return json(res, 200, await decidePanel(session, id, action));
+    } catch (err) {
+      return fail(res, err);
+    }
+  }
+
+  if (pathname === '/api/panel/password' && req.method === 'POST') {
+    const session = await requireSession(req, res, ['admin', 'panel']);
+    if (!session) return;
+    try {
+      const body = await readBody(req);
+      return json(res, 200, await changePassword(session, body.current, body.next));
+    } catch (err) {
+      return fail(res, err);
+    }
+  }
+
+  const kick = pathname.match(/^\/api\/panel\/sessions\/([^/]+)\/kick$/);
+  if (kick && req.method === 'POST') {
+    const session = await requireSession(req, res, ['admin', 'panel']);
+    if (!session) return;
+    try {
+      return json(res, 200, await revokeSession(session, decodeURIComponent(kick[1])));
+    } catch (err) {
+      return fail(res, err);
+    }
+  }
+
+  return false;
 }
 
 async function handleApi(req, res, url) {
@@ -133,9 +329,21 @@ async function handleApi(req, res, url) {
     return json(res, 200, { ok: true, version: getState().version, items: getState().items.length });
   }
 
+  if (pathname.startsWith('/api/auth/') || pathname.startsWith('/api/panel/')) {
+    const handled = await handleAuth(req, res, url);
+    if (handled !== false) return;
+    const panelHandled = await handlePanel(req, res, url);
+    if (panelHandled !== false) return;
+    return json(res, 404, { error: 'Rota nao encontrada' });
+  }
+
+  const session = await requireSession(req, res, ['client', 'admin']);
+  if (!session) return;
+  const allowAdult = isAdultAllowed(session);
+
   if (pathname === '/api/home' && req.method === 'GET') {
     await ensureCatalog();
-    return json(res, 200, home());
+    return json(res, 200, home(allowAdult));
   }
 
   if (pathname === '/api/catalog' && req.method === 'GET') {
@@ -151,15 +359,25 @@ async function handleApi(req, res, url) {
     const sort = searchParams.get('sort') || 'recent';
     const limit = Number(searchParams.get('limit') || 60);
     const offset = Number(searchParams.get('offset') || 0);
-    return json(res, 200, query({ section, kind, service, adult, genre, audio, q, year, sort, limit, offset }));
+    if (section === 'adulto' && !allowAdult) {
+      return json(res, 403, {
+        error: 'Sua conta não tem acesso ao conteúdo adulto. Fale com o suporte para liberar.',
+        code: 'adult'
+      });
+    }
+    return json(
+      res,
+      200,
+      query({ section, kind, service, adult, genre, audio, q, year, sort, limit, offset, allowAdult })
+    );
   }
 
   if (pathname === '/api/search' && req.method === 'GET') {
     await ensureCatalog();
     const term = String(searchParams.get('q') || '').trim();
-    if (term.length < 2) return json(res, 200, { total: 0, items: [], years: [] });
+    if (term.length < 2) return json(res, 200, { total: 0, items: [], years: [], adultAllowed: allowAdult });
     try {
-      return json(res, 200, await searchCatalog(term));
+      return json(res, 200, await searchCatalog(term, { allowAdult }));
     } catch (err) {
       return json(res, 502, { error: err.message });
     }
@@ -168,6 +386,9 @@ async function handleApi(req, res, url) {
   if (pathname === '/api/stream' && req.method === 'GET') {
     const episodeId = String(searchParams.get('ep') || '').trim();
     if (!episodeId) return json(res, 400, { error: 'Informe o episódio' });
+    if (!allowAdult && episodeId.startsWith('hl:')) {
+      return json(res, 403, { error: 'Sua conta não tem acesso ao conteúdo adulto.', code: 'adult' });
+    }
     try {
       return json(res, 200, await resolveStream(episodeId));
     } catch (err) {
@@ -176,6 +397,7 @@ async function handleApi(req, res, url) {
   }
 
   if (pathname === '/api/sources' && req.method === 'GET') {
+    if (session.role !== 'admin') return json(res, 403, { error: 'Somente o administrador' });
     await ensureCatalog();
     const state = getState();
     return json(res, 200, {
@@ -192,6 +414,7 @@ async function handleApi(req, res, url) {
   }
 
   if (pathname === '/api/sources' && req.method === 'POST') {
+    if (session.role !== 'admin') return json(res, 403, { error: 'Somente o administrador' });
     const body = await readBody(req);
     try {
       const result = await addSource(body);
@@ -202,6 +425,7 @@ async function handleApi(req, res, url) {
   }
 
   if (pathname.startsWith('/api/sources/') && req.method === 'DELETE') {
+    if (session.role !== 'admin') return json(res, 403, { error: 'Somente o administrador' });
     const id = decodeURIComponent(pathname.slice('/api/sources/'.length));
     try {
       await removeSource(id);
@@ -212,12 +436,14 @@ async function handleApi(req, res, url) {
   }
 
   if (pathname.startsWith('/api/sources/') && pathname.endsWith('/refresh') && req.method === 'POST') {
+    if (session.role !== 'admin') return json(res, 403, { error: 'Somente o administrador' });
     const id = decodeURIComponent(pathname.slice('/api/sources/'.length, -'/refresh'.length));
     const status = await refreshSource(id);
     return json(res, 200, { ok: !status.error, status });
   }
 
   if (pathname === '/api/refresh' && req.method === 'POST') {
+    if (session.role !== 'admin') return json(res, 403, { error: 'Somente o administrador' });
     return json(res, 200, await refreshAll());
   }
 
@@ -226,6 +452,9 @@ async function handleApi(req, res, url) {
     const id = decodeURIComponent(pathname.slice('/api/item/'.length));
     const item = await getItem(id);
     if (!item) return json(res, 404, { error: 'Item nao encontrado' });
+    if (item.adult && !allowAdult) {
+      return json(res, 403, { error: 'Sua conta não tem acesso ao conteúdo adulto.', code: 'adult' });
+    }
     return json(res, 200, {
       item: {
         ...compact(item),
@@ -266,12 +495,22 @@ const server = createServer(async (req, res) => {
       }
       return await handleApi(req, res, url);
     }
-    return await serveStatic(req, res, url.pathname);
+
+    const pathname = PAGE_ALIASES[url.pathname] || url.pathname;
+    if (pathname === '/' || pathname === '/index.html') {
+      const session = await readSession(req);
+      if (!session) return redirect(res, '/entrar');
+      if (session.role === 'panel') return redirect(res, '/painel');
+    }
+    return await serveStatic(req, res, pathname);
   } catch (err) {
     if (!res.headersSent) json(res, 500, { error: err.message });
     else res.end();
   }
 });
+
+await ensureStore();
+await syncProvider();
 
 server.listen(PORT, HOST, () => {
   console.log('');

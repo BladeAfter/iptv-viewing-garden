@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#05060c">
+  <meta name="robots" content="noindex">
+  <title>Entrar · UltraVision</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/conta.css">
+</head>
+<body class="auth-body">
+  <main class="auth-wrap">
+    <section class="auth-card">
+      <a class="brand" href="/" aria-label="UltraVision">
+        <img src="/favicon.svg" alt="" width="38" height="38">
+        <span class="brand-text"><b>ULTRA</b><i>VISION</i></span>
+      </a>
+
+      <h1>Entrar na sua conta</h1>
+      <p class="sub">Use o usuário e a senha criados pelo painel administrativo para acessar o portal no navegador ou no app Android.</p>
+
+      <div class="alert bad" id="alert" role="alert"></div>
+
+      <form id="login-form" novalidate>
+        <div class="field">
+          <label for="username">Usuário</label>
+          <input class="input" id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="seu.usuario" required>
+        </div>
+        <div class="field">
+          <label for="password">Senha</label>
+          <input class="input" id="password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required>
+        </div>
+        <button class="btn primary block" id="submit" type="submit">Entrar</button>
+      </form>
+
+      <div class="auth-links">
+        <a href="/cadastro">Quero um painel · 5 créditos grátis</a>
+        <a href="/painel">Painel administrativo</a>
+      </div>
+
+      <div class="auth-note">
+        Não tem acesso? Fale com o suporte para receber seu <b>usuário e senha</b>. A conta pode ser liberada com ou sem o conteúdo adulto.
+      </div>
+
+      <div class="auth-links" style="justify-content:center">
+        <a href="/baixar.html">Baixar o app Android (UltraVision)</a>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    const form = document.getElementById('login-form');
+    const alertBox = document.getElementById('alert');
+    const submit = document.getElementById('submit');
+
+    const params = new URLSearchParams(location.search);
+    if (params.get('u')) document.getElementById('username').value = params.get('u');
+
+    function showError(message) {
+      alertBox.textContent = message;
+      alertBox.classList.add('show');
+    }
+    function clearError() {
+      alertBox.classList.remove('show');
+    }
+
+    (async () => {
+      try {
+        const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const role = data.session?.role;
+        if (role === 'panel') location.replace('/painel');
+        else if (role === 'client' || role === 'admin') location.replace('/');
+      } catch {
+        /* segue para o formulario */
+      }
+    })();
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearError();
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+      if (!username || !password) return showError('Informe o usuário e a senha.');
+
+      submit.disabled = true;
+      submit.textContent = 'Entrando...';
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ mode: 'client', identifier: username, password })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Não foi possível entrar.');
+        location.replace('/');
+      } catch (err) {
+        showError(err.message || 'Não foi possível entrar.');
+        submit.disabled = false;
+        submit.textContent = 'Entrar';
+      }
+    });
+  </script>
+</body>
+</html>

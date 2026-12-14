@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Portal IPTV premium: animes, filmes, doramas, series e canais ao vivo. Sem painel administrativo.",
+  "description": "Portal IPTV premium: animes, filmes, doramas, series e canais ao vivo, com painel administrativo e controle de clientes por creditos.",
   "engines": {
     "node": ">=20"
   },

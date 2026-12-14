@@ -69,6 +69,7 @@ const REMUX_EXT = new Set(['mkv', 'avi', 'ts', 'wmv', 'flv', 'm2ts', 'mpg', 'mpe
 
 const state = {
   home: null,
+  session: null,
   view: 'home',
   search: '',
   section: {
@@ -179,8 +180,12 @@ async function api(url, options) {
   pending += 1;
   $('#status-dot')?.classList.add('busy');
   try {
-    const res = await fetch(url, options);
+    const res = await fetch(url, { credentials: 'same-origin', ...(options || {}) });
     const data = await res.json().catch(() => ({}));
+    if (res.status === 401) {
+      location.replace('/entrar');
+      throw new Error('Sessão expirada');
+    }
     if (!res.ok) throw new Error(data.error || `Erro ${res.status}`);
     return data;
   } finally {
@@ -1310,7 +1315,13 @@ function route() {
 
   if (name === 'home') return renderHome();
   if (name === 'lista') return renderList();
-  if (name === 'fontes') return renderSources();
+  if (name === 'fontes') {
+    if (state.session?.role !== 'admin') {
+      location.hash = '#/home';
+      return;
+    }
+    return renderSources();
+  }
   if (name === 'busca') return renderSearch(token);
 
   if (name.startsWith('servico/')) {
@@ -1323,6 +1334,10 @@ function route() {
   }
 
   if (SECTIONS[name]) {
+    if (name === 'adulto' && state.session?.role !== 'admin' && !state.session?.adult) {
+      location.hash = '#/home';
+      return;
+    }
     state.section.audio = state.pendingAudio || 'all';
     state.pendingAudio = null;
     state.section.sort = 'recent';
@@ -1363,7 +1378,15 @@ function updateChrome() {
 
   $$('.nav-link[data-view]').forEach((link) => {
     const view = link.dataset.view;
+    if (view === 'fontes') {
+      link.style.display = state.session?.role === 'admin' ? '' : 'none';
+      return;
+    }
     if (['anime', 'filme', 'dorama', 'serie', 'canal', 'adulto'].includes(view)) {
+      if (view === 'adulto' && state.session?.role !== 'admin' && !state.session?.adult) {
+        link.style.display = 'none';
+        return;
+      }
       const count = home.counts[view] || 0;
       link.style.display = count ? '' : 'none';
     }
@@ -1394,6 +1417,15 @@ function bindGlobal() {
 
   $('#menu-btn')?.addEventListener('click', openSidebar);
   $('#scrim')?.addEventListener('click', closeSidebar);
+
+  $('#logout-btn')?.addEventListener('click', async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+    } catch {
+      /* sai localmente mesmo assim */
+    }
+    location.replace('/entrar');
+  });
 
   const search = $('#search');
   let timer = null;
@@ -1458,9 +1490,77 @@ function bindGlobal() {
 }
 
 /* ── boot ────────────────────────────────────────────────── */
+async function loadSession() {
+  try {
+    const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
+    if (res.status === 401) {
+      location.replace('/entrar');
+      return false;
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Não foi possível validar sua sessão');
+    if (!data.session) {
+      location.replace('/entrar');
+      return false;
+    }
+    state.session = data.session;
+    return true;
+  } catch (err) {
+    toast(err.message || 'Sem conexão com o servidor');
+    return false;
+  }
+}
+
+function applySession() {
+  const s = state.session;
+  if (!s) return;
+
+  const box = $('#account-box');
+  if (box) box.hidden = false;
+
+  const name = s.username || s.email || 'Conta';
+  const nameEl = $('#account-name');
+  if (nameEl) nameEl.textContent = name;
+  const avatar = $('#account-avatar');
+  if (avatar) avatar.textContent = name.slice(0, 1).toUpperCase();
+
+  const plan = $('#account-plan');
+  if (plan) {
+    if (s.role === 'admin') {
+      plan.textContent = 'Administrador';
+    } else {
+      const days =
+        s.daysLeft == null
+          ? 'sem prazo'
+          : s.daysLeft <= 0
+            ? 'expirado'
+            : `${s.daysLeft} dia${s.daysLeft === 1 ? '' : 's'}`;
+      plan.textContent = `${s.adult ? 'Com adulto' : 'Sem adulto'} · ${days}`;
+    }
+  }
+
+  const chip = $('#account-chip');
+  if (chip && s.role === 'admin') chip.setAttribute('href', '/painel');
+  else chip?.removeAttribute('href');
+
+  if (s.role !== 'admin') {
+    const adultNav = $('#nav-adulto');
+    if (adultNav) adultNav.style.display = 'none';
+    const sourcesNav = $('#nav-fontes');
+    if (sourcesNav) sourcesNav.style.display = 'none';
+    const sideSource = $('#side-source');
+    if (sideSource) sideSource.style.display = 'none';
+  }
+  const sidePanel = $('#side-panel');
+  if (sidePanel) sidePanel.style.display = s.role === 'admin' ? '' : 'none';
+}
+
 async function boot() {
   bindGlobal();
   window.addEventListener('hashchange', route);
+
+  if (!(await loadSession())) return;
+  applySession();
 
   if (!location.hash) location.hash = '#/home';
   route();

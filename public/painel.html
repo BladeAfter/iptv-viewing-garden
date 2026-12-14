@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#05060c">
+  <meta name="robots" content="noindex">
+  <title>Painel · UltraVision</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/conta.css">
+</head>
+<body class="panel-body">
+  <section class="auth-wrap" id="gate">
+    <div class="auth-card">
+      <a class="brand" href="/" aria-label="UltraVision">
+        <img src="/favicon.svg" alt="" width="38" height="38">
+        <span class="brand-text"><b>ULTRA</b><i>VISION</i></span>
+      </a>
+      <h1>Acesso ao painel</h1>
+      <p class="sub" id="gate-sub">Entre com o email e a senha do painel administrativo.</p>
+      <div class="alert bad" id="gate-alert" role="alert"></div>
+      <form id="gate-form" novalidate>
+        <div class="field">
+          <label for="gate-email">Email</label>
+          <input class="input" id="gate-email" name="email" type="email" autocomplete="username" placeholder="voce@email.com" required>
+        </div>
+        <div class="field">
+          <label for="gate-password">Senha</label>
+          <input class="input" id="gate-password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required>
+        </div>
+        <button class="btn primary block" id="gate-submit" type="submit">Entrar no painel</button>
+      </form>
+      <div id="gate-extra">
+        <div class="auth-links">
+          <a href="/cadastro">Criar painel · 5 créditos grátis</a>
+          <a href="/entrar">Área do cliente</a>
+        </div>
+        <div class="auth-note">
+          1 crédito libera 1 mês de acesso. Cada painel novo começa com <b>5 créditos grátis</b> após a aprovação do administrador.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="panel-app" id="app" hidden>
+    <aside class="panel-side">
+      <a class="brand" href="/painel" aria-label="UltraVision">
+        <img src="/favicon.svg" alt="" width="38" height="38">
+        <span class="brand-text"><b>ULTRA</b><i>VISION</i></span>
+      </a>
+      <span class="side-role" id="side-role">Painel</span>
+      <nav class="panel-nav" id="panel-nav">
+        <button type="button" data-tab="overview" class="active">Visão geral</button>
+        <button type="button" data-tab="clients">Clientes</button>
+        <button type="button" data-tab="panels" data-admin>Painéis</button>
+        <button type="button" data-tab="sessions">Conexões</button>
+        <button type="button" data-tab="account">Minha conta</button>
+      </nav>
+      <div class="side-foot">
+        <a class="btn ghost small block" href="/">Abrir portal</a>
+        <button class="btn ghost small block" id="side-logout" type="button">Sair</button>
+      </div>
+    </aside>
+
+    <main class="panel-main">
+      <header class="panel-top">
+        <div>
+          <h1 id="page-title">Visão geral</h1>
+          <p id="page-sub">Carregando...</p>
+        </div>
+        <div class="panel-account">
+          <span class="badge ok" id="role-badge">Painel</span>
+          <span class="mono" id="panel-email"></span>
+          <button class="btn ghost small" id="top-logout" type="button">Sair</button>
+        </div>
+      </header>
+
+      <section class="tab-panel" id="tab-overview"></section>
+      <section class="tab-panel" id="tab-clients" hidden></section>
+      <section class="tab-panel" id="tab-panels" hidden></section>
+      <section class="tab-panel" id="tab-sessions" hidden></section>
+      <section class="tab-panel" id="tab-account" hidden></section>
+    </main>
+  </div>
+
+  <div id="modal-root"></div>
+  <div class="toast" id="toast"></div>
+  <script type="module" src="/painel.js"></script>
+</body>
+</html>

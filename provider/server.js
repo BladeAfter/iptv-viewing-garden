@@ -29,6 +29,7 @@ let catalog = null;
 let byNum = new Map();
 let seriesByNum = new Map();
 let categoryName = { live: new Map(), vod: new Map(), series: new Map() };
+let adultCategories = { live: new Set(), vod: new Set(), series: new Set() };
 let accounts = [];
 let accountsAt = 0;
 
@@ -65,10 +66,13 @@ async function loadCatalog() {
   byNum = new Map();
   seriesByNum = new Map();
   categoryName = { live: new Map(), vod: new Map(), series: new Map() };
+  adultCategories = { live: new Set(), vod: new Set(), series: new Set() };
 
+  const ADULT_CATEGORY_RE = /\b(?:adult|adultos?|xxx|18\+|\+18|onlyfans|porn|hentai|erotic|sensual)\b/i;
   for (const section of ['live', 'vod', 'series']) {
     for (const category of catalog.categories?.[section] || []) {
       categoryName[section].set(category.id, category.name);
+      if (ADULT_CATEGORY_RE.test(category.name)) adultCategories[section].add(String(category.id));
     }
   }
 
@@ -116,6 +120,18 @@ function maxConnections(account) {
   return Number(account.maxConnections || settings.maxConnectionsDefault || 3);
 }
 
+function itemSection(item) {
+  return item?.kind === 'canal' ? 'live' : item?.kind === 'filme' ? 'vod' : 'series';
+}
+
+/** Conta sem adulto nao recebe categorias, itens nem streams adultos. */
+function visibleTo(item, account) {
+  if (!item) return true;
+  if (account && account.adult === true) return true;
+  const section = itemSection(item);
+  return !adultCategories[section]?.has(String(item.category));
+}
+
 function acquire(account) {
   const current = active.get(account.username) || 0;
   if (current >= maxConnections(account)) return false;
@@ -141,13 +157,17 @@ function lanAddress() {
 function publicBase(req) {
   const forwardedHost = req.headers['x-forwarded-host'];
   const host = forwardedHost || req.headers.host;
+  const prefix = String(req.headers['x-forwarded-prefix'] || '')
+    .split(',')[0]
+    .trim()
+    .replace(/\/+$/, '');
   if (host) {
     const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
     const proto = forwardedProto || (req.socket && req.socket.encrypted ? 'https' : 'http');
-    return `${proto}://${host}`.replace(/\/+$/, '');
+    return `${proto}://${host}${prefix}`.replace(/\/+$/, '');
   }
-  if (settings.publicUrl) return String(settings.publicUrl).replace(/\/+$/, '');
-  return `http://localhost:${PORT}`;
+  if (settings.publicUrl) return String(settings.publicUrl).replace(/\/+$/, '') + prefix;
+  return `http://localhost:${PORT}${prefix}`;
 }
 
 function serverInfo(req) {
@@ -409,6 +429,7 @@ async function servePlaylist(req, res, url, account) {
   await write(res, `#EXTM3U\n#PLAYLIST:${attr(settings.name)}\n`);
 
   for (const item of catalog.items) {
+    if (!visibleTo(item, account)) continue;
     if (item.kind === 'canal') {
       const ext = extOf(item.container, 'ts') === 'm3u8' ? 'm3u8' : 'ts';
       const group = categoryName.live.get(item.category) || 'Canais';
@@ -565,25 +586,31 @@ async function playerApi(req, res, url) {
 
   const category = url.searchParams.get('category_id');
   const added = Math.floor(Date.parse(catalog.generatedAt || Date.now()) / 1000);
-  const inCategory = (item) => !category || String(item.category) === String(category);
+  const inCategory = (item) =>
+    visibleTo(item, account) && (!category || String(item.category) === String(category));
+  const canAdult = account.adult === true;
+  const categoriesOf = (section) =>
+    (catalog.categories[section] || []).filter(
+      (entry) => canAdult || !adultCategories[section].has(String(entry.id))
+    );
 
   switch (action) {
     case 'get_live_categories':
-      return json(res, 200, catalog.categories.live.map((entry) => ({
+      return json(res, 200, categoriesOf('live').map((entry) => ({
         category_id: String(entry.id),
         category_name: entry.name,
         parent_id: 0
       })));
 
     case 'get_vod_categories':
-      return json(res, 200, catalog.categories.vod.map((entry) => ({
+      return json(res, 200, categoriesOf('vod').map((entry) => ({
         category_id: String(entry.id),
         category_name: entry.name,
         parent_id: 0
       })));
 
     case 'get_series_categories':
-      return json(res, 200, catalog.categories.series.map((entry) => ({
+      return json(res, 200, categoriesOf('series').map((entry) => ({
         category_id: String(entry.id),
         category_name: entry.name,
         parent_id: 0
@@ -613,7 +640,7 @@ async function playerApi(req, res, url) {
     case 'get_series_info': {
       const id = Number(url.searchParams.get('series_id') || url.searchParams.get('stream_id'));
       let item = seriesByNum.get(id);
-      if (!item) return json(res, 200, { seasons: [], info: {}, episodes: {} });
+      if (!item || !visibleTo(item, account)) return json(res, 200, { seasons: [], info: {}, episodes: {} });
       if (!item.episodes.length && item.seriesId && item.originId) {
         try {
           item = await hydrateRemoteSeries(item);
@@ -655,7 +682,7 @@ async function playerApi(req, res, url) {
     case 'get_vod_info': {
       const id = Number(url.searchParams.get('vod_id') || url.searchParams.get('stream_id'));
       const item = (byNum.get(id) || {}).item;
-      if (!item) return json(res, 200, { info: {}, movie_data: {} });
+      if (!item || !visibleTo(item, account)) return json(res, 200, { info: {}, movie_data: {} });
       return json(res, 200, {
         info: {
           movie_image: item.logo || '',
@@ -701,6 +728,7 @@ async function stream(req, res, url, section) {
 
   const entry = byNum.get(num);
   if (!entry) return text(res, 404, 'Stream nao encontrado');
+  if (!visibleTo(entry.item, account)) return text(res, 403, 'Conteudo adulto bloqueado para esta conta');
 
   const expected = section === 'live' ? 'live' : section === 'movie' ? 'vod' : 'episode';
   if (entry.type !== expected) return text(res, 404, 'Stream nao pertence a esta secao');

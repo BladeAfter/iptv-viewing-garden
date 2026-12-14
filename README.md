@@ -1,6 +1,6 @@
 # UltraVision
 
-Portal de streaming premium para assistir no navegador: **animes de 2026 legendados e dublados, filmes de anime, canais ao vivo** e, se você conectar seu provedor, filmes dublados, doramas e séries. Sem painel de administração, sem cadastro, sem build de front-end.
+Portal de streaming premium para assistir no navegador: **animes de 2026 legendados e dublados, filmes de anime, canais ao vivo** e, se você conectar seu provedor, filmes dublados, doramas e séries. Tem painel administrativo, cadastro com aprovação e controle de clientes por créditos. Sem build de front-end.
 
 O catálogo vem de quatro lugares:
 
@@ -18,6 +18,28 @@ Os grupos de serviço do provedor misturam filmes, séries e animações ocident
 - títulos genéricos/homonimos de produções ocidentais ou live-action ficam de fora.
 
 O item marcado continua na seção original (Filmes/Séries) e passa a aparecer também em **Animes**, com o chip do serviço (ex.: Netflix, Disney+). Na página Animes os chips mostram a contagem real por serviço.
+
+## Painel administrativo e acessos
+
+O portal não abre mais direto: o cliente precisa entrar com **usuário e senha criados no painel**. Três telas:
+
+| Rota | Para quê |
+|---|---|
+| `/entrar` | cliente entra no portal e no app Android |
+| `/cadastro` | revendedor cria um painel com email e senha (fica pendente até o admin aprovar) |
+| `/painel` | admin e revendedores gerenciam clientes, créditos, adulto e conexões |
+
+**Como funciona:**
+
+- O admin é criado no primeiro boot. As credenciais iniciais ficam em `data/admin-inicial.txt` e também aparecem no log do servidor. Troque a senha em **Minha conta**.
+- Todo painel novo começa com **5 créditos grátis** após a aprovação do admin.
+- **1 crédito = 1 mês (30 dias)** de acesso para um cliente. Criar ou renovar debita os créditos do painel.
+- O painel cria o cliente, define usuário/senha, tempo e se a conta tem **adulto liberado ou bloqueado**.
+- Limite de **2 acessos simultâneos por cliente, sendo 1 por IP**. O terceiro IP é recusado; o mesmo IP substitui a sessão anterior.
+- Cliente bloqueado, expirado ou com senha trocada perde as sessões na hora.
+- A conta é espelhada em `lunyx-tv/data/accounts.json` (Xtream/M3U) com `maxConnections: 2` e a flag `adult`. O provedor também esconde categorias/streams adultos para contas sem adulto.
+
+O admin aprova ou recusa cadastros, adiciona/define créditos, bloqueia painéis, redefine senhas e encerra conexões. O revendedor vê apenas os próprios clientes e créditos.
 
 ## Rodar
 
@@ -78,6 +100,7 @@ iptv-premium/
   lib/animefire.js        catálogo, detalhes e streams do AnimeFire
   lib/hentailandia.js     catálogo, detalhes e streams do Hentai Lândia
   lib/anime-db.js         base de animes e regra de anime por serviço
+  lib/auth.js             contas, sessões, créditos e painel administrativo
   lib/m3u.js              parser e normalização de listas M3U
   lib/xtream.js           cliente da API Xtream Codes
   lib/classify.js         categorias, áudio, ano, episódios e agrupamento
@@ -85,10 +108,14 @@ iptv-premium/
   lib/proxy.js            proxy HLS/segmentos com reescrita de playlist
   lib/remux.js            ffmpeg para containers fora do padrão do navegador
   data/anime-registry.json base de títulos de anime (gerada/cacheada)
+  data/accounts.json      admins, painéis e clientes (criado no primeiro uso)
   data/sources.json       suas fontes (criado no primeiro uso)
   data/lists/             cópia local das listas M3U conectadas
   data/cache/             catálogo lido de cada fonte
   public/                 portal (HTML/CSS/JS puro)
+  public/entrar.html      login do cliente
+  public/cadastro.html    cadastro de painel
+  public/painel.html      painel administrativo
 ```
 
 ## Configuração
@@ -100,6 +127,9 @@ Variáveis de ambiente (opcionais):
 | `PORT` | `8095` | porta do portal |
 | `HOST` | `0.0.0.0` | interface (use `127.0.0.1` para só local) |
 | `FFMPEG_PATH` | `ffmpeg` | caminho do executável, se não estiver no PATH |
+| `UV_ADMIN_EMAIL` | `admin@ultravision.tv` | email do admin criado no primeiro boot |
+| `UV_ADMIN_PASSWORD` | aleatória | senha do admin no primeiro boot |
+| `UV_PROVIDER_ACCOUNTS` | `../lunyx-tv/data/accounts.json` | arquivo de contas do provedor Xtream/M3U |
 
 Para acessar do celular na mesma rede: `http://IP-DO-PC:8095`.
 

@@ -44,7 +44,7 @@
           <svg viewBox="0 0 24 24"><path d="M3 8.5 21 5v13l-18-2.5z"/><path d="m8 9.5 6.5-.9v6.8L8 14.5z"/></svg>
           <span>Canais ao vivo</span><em data-count="canal"></em>
         </a>
-        <a class="nav-link" data-view="adulto" href="#/adulto">
+        <a class="nav-link" data-view="adulto" id="nav-adulto" href="#/adulto">
           <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
           <span>Adulto</span><em data-count="adulto"></em>
         </a>
@@ -53,7 +53,7 @@
           <svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 4.6-7 9-7 9z"/></svg>
           <span>Minha lista</span><em data-count="fav"></em>
         </a>
-        <a class="nav-link" data-view="fontes" href="#/fontes">
+        <a class="nav-link" data-view="fontes" id="nav-fontes" href="#/fontes">
           <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
           <span>Fontes</span>
         </a>
@@ -64,7 +64,8 @@
           <strong id="side-count">—</strong>
           <span>itens no catálogo</span>
         </div>
-        <a class="btn ghost small block" href="#/fontes">Adicionar fonte</a>
+        <a class="btn ghost small block" id="side-source" href="#/fontes">Adicionar fonte</a>
+        <a class="btn ghost small block" id="side-panel" href="/painel" style="margin-top:8px">Painel administrativo</a>
         <a class="btn ghost small block" href="/lunyx-play.apk" download style="margin-top:8px">Baixar app Android</a>
       </div>
     </aside>
@@ -80,6 +81,15 @@
           <kbd>/</kbd>
         </div>
         <div class="top-actions">
+          <div class="account-box" id="account-box" hidden>
+            <a class="account-chip" id="account-chip">
+              <span class="account-avatar" id="account-avatar">U</span>
+              <span class="account-meta"><b id="account-name">Conta</b><small id="account-plan"></small></span>
+            </a>
+            <button class="icon-btn" id="logout-btn" type="button" title="Sair" aria-label="Sair">
+              <svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10"/></svg>
+            </button>
+          </div>
           <span class="status-dot" id="status-dot" title="Catálogo"></span>
           <span class="chip ghost" id="source-badge">carregando</span>
         </div>
