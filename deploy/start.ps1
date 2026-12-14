@@ -113,7 +113,8 @@ if (-not $NoTunnel) {
       updatedAt = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
       note      = 'Endereco publico do Lunyx Play. O app le este arquivo e segue a URL automaticamente.'
     } | ConvertTo-Json
-    Set-Content -Path (Join-Path $deploy 'public-url.json') -Value $json -Encoding utf8
+    [System.IO.File]::WriteAllText(
+      (Join-Path $deploy 'public-url.json'), $json, (New-Object System.Text.UTF8Encoding($false)))
     Write-Host ("  tunel: {0}" -f $publicUrl)
     if ($Publicar) { & (Join-Path $deploy 'publica.ps1') -Url $publicUrl }
   } else {

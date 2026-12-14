@@ -52,11 +52,15 @@ O endereço atual fica em `deploy/public-url.txt` e em `deploy/public-url.json`.
 O app (`LunyxPlay.apk`) segue esta ordem:
 
 1. **endereço salvo** — se responde, abre direto;
-2. **endereço público publicado** — se o salvo estiver offline (ou for IP de rede local no 4G), lê `deploy/public-url.json` do repositório e abre o endereço novo;
+2. **endereço público publicado** — se o salvo estiver offline (ou for IP de rede local no 4G), o app busca o endereço atual em dois lugares públicos e usa o primeiro que responder:
+   - gist `BladeAfter/ef24c7174c2574dd9ed99bbe931f5a84` (`deploy/public-url.json`);
+   - tópico ntfy `lunyx-play-endpoint`.
 3. **procura na rede local** — botão "Procurar servidor na rede" para achar o PC pelo Wi-Fi de casa;
 4. **endereço manual** — segurar o dedo na tela abre o campo de endereço.
 
 Na tela de erro existe o botão **"Usar endereço público"**, que força a busca do endereço atual.
+
+Depois de reiniciar o túnel, rode `.\deploy\publica.ps1` uma vez: ele atualiza o gist, o ntfy, o repositório e os arquivos locais. Nenhum APK precisa ser reinstalado.
 
 ## Endereço fixo (opcional)
 

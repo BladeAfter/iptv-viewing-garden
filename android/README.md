@@ -3,7 +3,7 @@
 App instalável que abre o **Lunyx Play** em tela cheia no celular. É um cliente WebView: toda a interface, catálogo e player continuam sendo os do portal, sem barra de navegador e sem distração.
 
 - Pacote: `app.lunyx.play`
-- Versão: 1.2 (code 3)
+- Versão: 1.4 (code 5)
 - Android mínimo: 7.0 (API 24)
 - Alvo: Android 15 (API 35)
 - APK assinado: `LunyxPlay.apk`
@@ -16,10 +16,11 @@ O app foi feito para funcionar **em qualquer celular, dentro ou fora de casa**, 
 https://theories-den-carmen-broader.trycloudflare.com
 ```
 
-Esse endereço muda quando o túnel do Cloudflare reinicia. Por isso o app **não depende dele fixo**: na abertura e na tela de erro ele lê o arquivo público
+Esse endereço muda quando o túnel do Cloudflare reinicia. Por isso o app **não depende dele fixo**: na abertura e na tela de erro ele lê o endereço atual nestas fontes públicas, na ordem:
 
 ```text
-https://raw.githubusercontent.com/BladeAfter/iptv-viewing-garden/main/deploy/public-url.json
+https://gist.githubusercontent.com/BladeAfter/ef24c7174c2574dd9ed99bbe931f5a84/raw/public-url.json
+https://ntfy.sh/lunyx-play-endpoint/json?poll=1&since=all
 ```
 
 e passa a usar o endereço que estiver lá. Basta rodar `.\deploy\publica.ps1` no PC para publicar o endereço novo — nenhum APK precisa ser reinstalado.
@@ -52,7 +53,7 @@ Pré-requisitos:
 
 ```powershell
 cd "D:\Documents\Projeto Padrão\lunyx-play-android"
-powershell -ExecutionPolicy Bypass -File .\build.ps1 -VersionName 1.2 -VersionCode 3
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -VersionName 1.4 -VersionCode 5
 ```
 
 O script compila recursos com `aapt2`, Java com `javac`, dex com `d8`, alinha com `zipalign` e assina com `apksigner`. Saída: `LunyxPlay.apk`.

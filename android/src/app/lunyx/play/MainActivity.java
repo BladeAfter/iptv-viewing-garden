@@ -61,9 +61,12 @@ public class MainActivity extends Activity {
     // Endereco publico (funciona em qualquer celular, dentro ou fora de casa).
     private static final String DEFAULT_URL = "https://theories-den-carmen-broader.trycloudflare.com";
 
-    // Arquivo publicado no repositorio com o endereco publico atual.
-    private static final String CONFIG_URL =
-            "https://raw.githubusercontent.com/BladeAfter/iptv-viewing-garden/main/deploy/public-url.json";
+    // Arquivos publicos com o endereco atual. O primeiro que responder vence.
+    private static final String[] CONFIG_URLS = {
+            "https://gist.githubusercontent.com/BladeAfter/ef24c7174c2574dd9ed99bbe931f5a84/raw/public-url.json",
+            "https://ntfy.sh/lunyx-play-endpoint/json?poll=1&since=all",
+            "https://raw.githubusercontent.com/BladeAfter/iptv-viewing-garden/main/deploy/public-url.json"
+    };
 
     private WebView web;
     private FrameLayout root;
@@ -404,39 +407,68 @@ public class MainActivity extends Activity {
                 || host.startsWith("172.19.") || host.endsWith(".local");
     }
 
-    /** Le o endereco publico atual do arquivo de configuracao. */
+    /** Le o endereco publico atual dos arquivos de configuracao. */
     private String fetchConfigUrl() {
+        for (String configUrl : CONFIG_URLS) {
+            String url = readConfig(configUrl);
+            if (url != null) return url;
+        }
+        return null;
+    }
+
+    private String readConfig(String configUrl) {
         HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) new URL(CONFIG_URL).openConnection();
+            connection = (HttpURLConnection) new URL(configUrl).openConnection();
             connection.setConnectTimeout(5000);
             connection.setReadTimeout(7000);
             connection.setUseCaches(false);
-            connection.setRequestProperty("User-Agent", "LunyxPlay/1.2");
+            connection.setRequestProperty("User-Agent", "LunyxPlay/1.3");
             if (connection.getResponseCode() != 200) return null;
             StringBuilder body = new StringBuilder();
             try (BufferedReader reader = new BufferedReader(
                     new InputStreamReader(connection.getInputStream(), "UTF-8"))) {
                 String line;
                 while ((line = reader.readLine()) != null) {
-                    body.append(line);
-                    if (body.length() > 4096) break;
+                    body.append(line).append('\n');
+                    if (body.length() > 8192) break;
                 }
             }
-            String text = body.toString().trim();
-            String url = null;
-            if (text.startsWith("{")) {
-                url = new JSONObject(text).optString("url", "").trim();
-            } else if (text.startsWith("http")) {
-                url = text;
+            // JSON normal (gist) ou um JSON por linha (ntfy): tenta o corpo inteiro, depois a ultima linha.
+            String text = body.toString().replace("\uFEFF", "").trim();
+            String url = extractUrl(text);
+            if (url == null) {
+                String[] lines = text.split("\n");
+                url = extractUrl(lines[lines.length - 1].trim());
             }
-            if (url == null || url.isEmpty() || !url.startsWith("http")) return null;
+            if (url == null) return null;
             if (url.endsWith("/")) url = url.substring(0, url.length() - 1);
             return url;
         } catch (Exception err) {
             return null;
         } finally {
             if (connection != null) connection.disconnect();
+        }
+    }
+
+    private String extractUrl(String text) {
+        if (text == null || text.isEmpty()) return null;
+        try {
+            String url;
+            if (text.startsWith("{")) {
+                JSONObject json = new JSONObject(text);
+                url = json.optString("url", "");
+                if (url.isEmpty()) url = json.optString("message", "");
+                url = url.trim();
+            } else if (text.startsWith("http")) {
+                url = text.trim();
+            } else {
+                return null;
+            }
+            if (url.isEmpty() || !url.startsWith("http")) return null;
+            return url;
+        } catch (Exception err) {
+            return null;
         }
     }
 
