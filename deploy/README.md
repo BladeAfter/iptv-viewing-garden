@@ -65,6 +65,31 @@ O `trycloudflare.com` e temporario: muda a cada reinicio. Para usar `lunyxplay.p
 
 Depois disso, `https://lunyxplay.pp.ua` abre o portal e `https://lunyxplay.pp.ua/tv/...` serve o provedor, com HTTPS valido.
 
+## Duck DNS (alternativa simples)
+
+Se preferir não usar Cloudflare, pode expor direto via Duck DNS:
+
+1. No painel do Duck DNS (duckdns.org), crie o domínio `lunyxplayiptv.duckdns.org` com o token da sua conta.
+2. Atualize o IP para o IP público da máquina (exemplo: `170.81.219.3`):
+
+   ```powershell
+   https://www.duckdns.org/update?domains=lunyxplayiptv&token=SEU_TOKEN&ip=SEU_IP_PUBLICO
+   ```
+
+3. Abra/redirecione as portas no roteador:
+   - `8095` → portal (http://lunyxplayiptv.duckdns.org:8095)
+   - `8098` → proxy de entrada (http://lunyxplayiptv.duckdns.org:8098, provedor em /tv)
+
+4. Rode localmente:
+
+   ```powershell
+   .\deploy\start.ps1 -NoTunnel
+   ```
+
+O portal detecta o host da requisição via `X-Forwarded-Host`/`Host`, então as listas M3U, links Xtream e player funcionam com o domínio Duck DNS automaticamente.
+
+Aviso: sem Cloudflare o tráfego vai em HTTP (não criptografado) até o seu roteador.
+
 ## Servico no boot (opcional)
 
 Para subir junto com o Windows, crie uma tarefa no Agendador apontando para:
