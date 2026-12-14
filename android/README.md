@@ -3,7 +3,7 @@
 App instalável que abre o **UltraVision** em tela cheia no celular. É um cliente WebView: toda a interface, catálogo e player continuam sendo os do portal, sem barra de navegador e sem distração.
 
 - Pacote: `app.lunyx.play`
-- Versão: 1.6 (code 7)
+- Versão: 1.7 (code 8)
 - Android mínimo: 7.0 (API 24)
 - Alvo: Android 15 (API 35)
 - APK assinado: `LunyxPlay.apk` (instala como **UltraVision**)
@@ -53,7 +53,7 @@ Pré-requisitos:
 
 ```powershell
 cd "D:\Documents\Projeto Padrão\lunyx-play-android"
-powershell -ExecutionPolicy Bypass -File .\build.ps1 -VersionName 1.4 -VersionCode 5
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -VersionName 1.7 -VersionCode 8
 ```
 
 O script compila recursos com `aapt2`, Java com `javac`, dex com `d8`, alinha com `zipalign` e assina com `apksigner`. Saída: `LunyxPlay.apk`.
