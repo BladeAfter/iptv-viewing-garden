@@ -1,48 +1,69 @@
 # Deploy
 
-Sobe as tres partes numa maquina so, atras de um unico endereco HTTPS:
+Sobe as três partes numa máquina só, atrás de um único endereço HTTPS que funciona em **qualquer celular, dentro ou fora de casa** — sem abrir porta no roteador.
 
 ```
-internet -> Cloudflare -> cloudflared -> proxy (8098) -> portal (8095)
-                                                      -> provedor (8081) em /tv
+internet -> Cloudflare (HTTPS) -> cloudflared -> proxy (8098) -> portal (8095)
+                                                              -> provedor (8081) em /tv
 ```
 
-O **proxy** (`proxy.mjs`) e o unico ponto de entrada: entrega o portal em `/` e o provedor em `/tv`. Ele repassa `X-Forwarded-Host`/`X-Forwarded-Proto`/`X-Forwarded-Prefix`, entao as listas M3U, os links da API Xtream e o proxy de video saem sempre no host publico que o cliente esta usando.
+O **proxy** (`proxy.mjs`) é o ponto de entrada único: entrega o portal em `/` e o provedor em `/tv`. Ele repassa `X-Forwarded-Host`/`X-Forwarded-Proto`/`X-Forwarded-Prefix`, então as listas M3U, os links da API Xtream e o proxy de vídeo saem sempre no host público que o cliente está usando.
 
 ## Subir
 
 ```powershell
-.\deploy\start.ps1
+.\deploy\start.ps1 -Publicar
 ```
 
 O script:
 
 1. sobe o portal na 8095;
-2. gera `provider/data/catalog.json` se ainda nao existir;
+2. gera `provider/data/catalog.json` se ainda não existir;
 3. sobe o provedor na 8081;
 4. sobe o proxy na 8098;
-5. abre um tunel Cloudflare e imprime o endereco `https://....trycloudflare.com` (tambem gravado em `deploy/public-url.txt`).
+5. abre o túnel Cloudflare e imprime o endereço `https://....trycloudflare.com`;
+6. grava o endereço em `deploy/public-url.txt` e `deploy/public-url.json`;
+7. com `-Publicar`, envia o `public-url.json` para o repositório — é esse arquivo que o app lê para se reconectar sozinho.
 
-So local (sem internet): `.\deploy\start.ps1 -NoTunnel`.
+Só local (sem internet): `.\deploy\start.ps1 -NoTunnel`.
 
 Parar tudo: `.\deploy\stop.ps1`.
 
-Endpoints de conferencia:
+Atualizar só o endereço público depois de reiniciar o túnel:
 
-| Endereco | O que e |
+```powershell
+.\deploy\publica.ps1
+```
+
+## Acesso de qualquer aparelho
+
+| Endereço | O que é |
 |---|---|
-| `/__deploy/health` | estado do portal e do provedor |
-| `/` | portal Lunyx Play |
-| `/tv/health` | provedor |
-| `/tv/get.php?username=...&password=...&type=m3u_plus` | lista M3U |
-| `/tv/player_api.php?username=...&password=...` | API Xtream |
+| `https://<tunel>.trycloudflare.com/` | portal Lunyx Play |
+| `https://<tunel>.trycloudflare.com/tv/health` | provedor |
+| `https://<tunel>.trycloudflare.com/__deploy/health` | estado do portal e do provedor |
+| `https://<tunel>.trycloudflare.com/tv/get.php?username=...&password=...&type=m3u_plus` | lista M3U |
+| `https://<tunel>.trycloudflare.com/tv/player_api.php?username=...&password=...` | API Xtream |
 
-## Endereco fixo no seu dominio
+O endereço atual fica em `deploy/public-url.txt` e em `deploy/public-url.json`.
 
-O `trycloudflare.com` e temporario: muda a cada reinicio. Para usar `lunyxplay.pp.ua`:
+### Como o APK encontra o servidor
 
-1. Adicione o dominio no **Cloudflare** (plano Free) e troque os nameservers no painel do registrador. No `pp.ua` isso e feito na area do dominio (nic.ua), trocando os NS para os dois que o Cloudflare informar.
-2. Autentique e crie o tunel nomeado:
+O app (`LunyxPlay.apk`) segue esta ordem:
+
+1. **endereço salvo** — se responde, abre direto;
+2. **endereço público publicado** — se o salvo estiver offline (ou for IP de rede local no 4G), lê `deploy/public-url.json` do repositório e abre o endereço novo;
+3. **procura na rede local** — botão "Procurar servidor na rede" para achar o PC pelo Wi-Fi de casa;
+4. **endereço manual** — segurar o dedo na tela abre o campo de endereço.
+
+Na tela de erro existe o botão **"Usar endereço público"**, que força a busca do endereço atual.
+
+## Endereço fixo (opcional)
+
+O `trycloudflare.com` muda quando o túnel reinicia (o app acompanha sozinho). Para ter um endereço que nunca muda, use um túnel nomeado do Cloudflare com domínio próprio:
+
+1. Adicione o domínio no **Cloudflare** (plano Free) e troque os nameservers no registrador.
+2. Autentique e crie o túnel:
 
    ```powershell
    .\deploy\bin\cloudflared.exe tunnel login
@@ -50,7 +71,7 @@ O `trycloudflare.com` e temporario: muda a cada reinicio. Para usar `lunyxplay.p
    .\deploy\bin\cloudflared.exe tunnel route dns lunyx-play lunyxplay.pp.ua
    ```
 
-3. Copie `tunnel.example.yml` para `tunnel.yml`, preencha o ID do tunel e o caminho do `.json`.
+3. Copie `tunnel.example.yml` para `tunnel.yml`, preencha o ID do túnel e o caminho do `.json`.
 4. Rode:
 
    ```powershell
@@ -63,56 +84,27 @@ O `trycloudflare.com` e temporario: muda a cada reinicio. Para usar `lunyxplay.p
    .\deploy\start.ps1 -TunnelToken "TOKEN_DO_TUNEL"
    ```
 
-Depois disso, `https://lunyxplay.pp.ua` abre o portal e `https://lunyxplay.pp.ua/tv/...` serve o provedor, com HTTPS valido.
+Depois disso, `https://lunyxplay.pp.ua` abre o portal e `https://lunyxplay.pp.ua/tv/...` serve o provedor, com HTTPS válido.
 
-## Duck DNS (endereço já configurado)
+## Duck DNS (alternativa com porta aberta)
 
-O domínio `lunyxplayiptv.duckdns.org` já está criado no painel do Duck DNS (conta `coutoallan261@gmail.com`) e aponta para o IP público `170.81.219.3` (atualizado automaticamente via script/cron).
-
-Para expor o portal na internet, faltam apenas dois passos nesta máquina:
-
-### 1. Redirecionar portas no roteador
-
-Abra as portas no roteador, apontando para o IP local da máquina (`192.168.1.10`):
+O domínio `lunyxplayiptv.duckdns.org` aponta para o IP público `170.81.219.3`. Ele só funciona se você **abrir as portas no roteador** — o que o túnel Cloudflare dispensa:
 
 | Porta externa | IP local | Porta interna | Serviço |
 |---|---|---|---|
 | `8095` | `192.168.1.10` | `8095` | Portal Lunyx Play |
 | `8098` | `192.168.1.10` | `8098` | Proxy de entrada (provedor em `/tv`) |
 
-### 2. Subir os servidores
-
 ```powershell
 .\deploy\start.ps1 -NoTunnel
 ```
 
-Depois disso:
-
 - Portal: `http://lunyxplayiptv.duckdns.org:8095`
 - Provedor/M3U/Xtream: `http://lunyxplayiptv.duckdns.org:8098/tv/...`
-- Health: `http://lunyxplayiptv.duckdns.org:8098/__deploy/health`
 
-O portal detecta o host da requisição via `X-Forwarded-Host`/`Host`, então as listas M3U, links Xtream e o player funcionam com o domínio Duck DNS automaticamente.
+Sem Cloudflare o tráfego vai em **HTTP** (não criptografado).
 
-Aviso: sem Cloudflare o tráfego vai em **HTTP** (não criptografado) até o seu roteador. Se quiser HTTPS, use o tunel nomeado do Cloudflare descrito acima.
-
-## Endereco fixo no seu dominio (Cloudflare)
-
-O `trycloudflare.com` e temporario: muda a cada reinicio. Para usar `lunyxplay.pp.ua`:
-   - `8095` → portal (http://lunyxplayiptv.duckdns.org:8095)
-   - `8098` → proxy de entrada (http://lunyxplayiptv.duckdns.org:8098, provedor em /tv)
-
-4. Rode localmente:
-
-   ```powershell
-   .\deploy\start.ps1 -NoTunnel
-   ```
-
-O portal detecta o host da requisição via `X-Forwarded-Host`/`Host`, então as listas M3U, links Xtream e player funcionam com o domínio Duck DNS automaticamente.
-
-Aviso: sem Cloudflare o tráfego vai em HTTP (não criptografado) até o seu roteador.
-
-## Servico no boot (opcional)
+## Serviço no boot (opcional)
 
 Para subir junto com o Windows, crie uma tarefa no Agendador apontando para:
 
@@ -120,11 +112,11 @@ Para subir junto com o Windows, crie uma tarefa no Agendador apontando para:
 powershell.exe -ExecutionPolicy Bypass -File "D:\Documents\Projeto Padrão\iptv-premium\deploy\start.ps1"
 ```
 
-Disparador: ao iniciar o sistema. Marque "Executar estando o usuario conectado ou nao" e "Executar com privilegios mais altos".
+Disparador: ao iniciar o sistema. Marque "Executar estando o usuário conectado ou não".
 
 ## Limites
 
-- O PC precisa estar ligado; nao ha redundancia.
-- A saida do tunel e criptografada, mas o Cloudflare termina o TLS: quem opera a conta Cloudflare ve o trafego HTTP. O video em si vai por HTTPS para o cliente.
-- `trycloudflare` nao tem SLA e tem limite de banda; para uso continuo use o tunel nomeado.
-- Links de midia de terceiros (provedor externo) continuam dependendo da origem estar no ar.
+- O PC precisa estar ligado; sem redundância.
+- O Cloudflare termina o TLS: quem opera a conta vê o tráfego HTTP. O vídeo em si vai por HTTPS até o cliente.
+- Túnel rápido (`trycloudflare`) não tem SLA e tem limite de banda e de requisições simultâneas (por volta de 200 em voo). Se aparecer `429` do Cloudflare, espere alguns minutos ou use o túnel nomeado.
+- Links de mídia de terceiros continuam dependendo da origem estar no ar.

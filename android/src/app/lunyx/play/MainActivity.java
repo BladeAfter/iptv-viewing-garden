@@ -8,6 +8,8 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
@@ -32,7 +34,9 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.BufferedReader;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.Inet4Address;
 import java.net.InetAddress;
@@ -47,11 +51,19 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import org.json.JSONObject;
+
 public class MainActivity extends Activity {
 
     private static final String PREFS = "lunyx";
     private static final String KEY_URL = "url";
-    private static final String DEFAULT_URL = "http://192.168.1.10:8095";
+
+    // Endereco publico (funciona em qualquer celular, dentro ou fora de casa).
+    private static final String DEFAULT_URL = "https://theories-den-carmen-broader.trycloudflare.com";
+
+    // Arquivo publicado no repositorio com o endereco publico atual.
+    private static final String CONFIG_URL =
+            "https://raw.githubusercontent.com/BladeAfter/iptv-viewing-garden/main/deploy/public-url.json";
 
     private WebView web;
     private FrameLayout root;
@@ -174,7 +186,17 @@ public class MainActivity extends Activity {
         });
 
         hideSystemBars();
-        open(prefs().getString(KEY_URL, DEFAULT_URL));
+
+        String saved = prefs().getString(KEY_URL, "").trim();
+        if (saved.isEmpty()) {
+            followPublicUrl(false);
+        } else if (isPrivateHost(saved) && !onWifi()) {
+            // Endereco de rede local nao serve fora de casa: vai direto no publico.
+            followPublicUrl(false);
+        } else {
+            open(saved);
+            refreshIfOffline(saved);
+        }
     }
 
     @Override
@@ -295,7 +317,7 @@ public class MainActivity extends Activity {
         box.addView(title);
 
         TextView hint = new TextView(this);
-        hint.setText("Confira se o servidor está ligado e se o endereço abaixo está certo.");
+        hint.setText("Confira se o servidor está ligado. Em outro celular ou fora de casa, use o endereço público.");
         hint.setTextColor(Color.rgb(160, 163, 180));
         hint.setTextSize(13);
         hint.setGravity(Gravity.CENTER);
@@ -340,8 +362,108 @@ public class MainActivity extends Activity {
         scan.setOnClickListener(v -> discoverServer());
         box.addView(scan, scanParams);
 
+        Button online = new Button(this);
+        online.setText("Usar endereço público");
+        online.setAllCaps(false);
+        online.setTextColor(Color.rgb(190, 192, 210));
+        online.setTextSize(14);
+        online.setBackground(rounded(Color.rgb(18, 20, 28), Color.rgb(52, 56, 74), 14));
+        LinearLayout.LayoutParams onlineParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(46));
+        onlineParams.topMargin = dp(10);
+        online.setOnClickListener(v -> {
+            Toast.makeText(this, "Buscando o endereço público...", Toast.LENGTH_SHORT).show();
+            followPublicUrl(true);
+        });
+        box.addView(online, onlineParams);
+
         root.addView(box);
         errorView = box;
+    }
+
+    private boolean onWifi() {
+        try {
+            ConnectivityManager manager =
+                    (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (manager == null) return false;
+            NetworkInfo info = manager.getActiveNetworkInfo();
+            return info != null && info.isConnected() && info.getType() == ConnectivityManager.TYPE_WIFI;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private boolean isPrivateHost(String url) {
+        String host = url.replaceFirst("^[a-zA-Z]+://", "");
+        int slash = host.indexOf('/');
+        if (slash >= 0) host = host.substring(0, slash);
+        int colon = host.lastIndexOf(':');
+        if (colon > 0) host = host.substring(0, colon);
+        return host.startsWith("192.168.") || host.startsWith("10.") || host.startsWith("127.")
+                || host.startsWith("172.16.") || host.startsWith("172.17.") || host.startsWith("172.18.")
+                || host.startsWith("172.19.") || host.endsWith(".local");
+    }
+
+    /** Le o endereco publico atual do arquivo de configuracao. */
+    private String fetchConfigUrl() {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(CONFIG_URL).openConnection();
+            connection.setConnectTimeout(5000);
+            connection.setReadTimeout(7000);
+            connection.setUseCaches(false);
+            connection.setRequestProperty("User-Agent", "LunyxPlay/1.2");
+            if (connection.getResponseCode() != 200) return null;
+            StringBuilder body = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(connection.getInputStream(), "UTF-8"))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    body.append(line);
+                    if (body.length() > 4096) break;
+                }
+            }
+            String text = body.toString().trim();
+            String url = null;
+            if (text.startsWith("{")) {
+                url = new JSONObject(text).optString("url", "").trim();
+            } else if (text.startsWith("http")) {
+                url = text;
+            }
+            if (url == null || url.isEmpty() || !url.startsWith("http")) return null;
+            if (url.endsWith("/")) url = url.substring(0, url.length() - 1);
+            return url;
+        } catch (Exception err) {
+            return null;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    /** Vai para o endereco publico publicado (funciona fora de casa e em qualquer celular). */
+    private void followPublicUrl(boolean announce) {
+        new Thread(() -> {
+            String url = fetchConfigUrl();
+            if (url == null || !probeServer(url)) url = DEFAULT_URL;
+            final String target = url;
+            final boolean ok = probeServer(target);
+            runOnUiThread(() -> {
+                open(target);
+                if (announce) {
+                    Toast.makeText(this, ok ? "Conectado: " + target : "Abrindo " + target, Toast.LENGTH_SHORT).show();
+                }
+            });
+        }).start();
+    }
+
+    /** Se o endereco salvo nao responde, busca o publico atual e troca sozinho. */
+    private void refreshIfOffline(String saved) {
+        new Thread(() -> {
+            if (probeServer(saved)) return;
+            String url = fetchConfigUrl();
+            if (url == null || url.equals(saved) || !probeServer(url)) return;
+            runOnUiThread(() -> open(url));
+        }).start();
     }
 
     private String localIpv4() {

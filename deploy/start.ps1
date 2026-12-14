@@ -9,6 +9,7 @@ param(
   [int]$ProviderPort = 8081,
   [int]$ProxyPort = 8098,
   [switch]$NoTunnel,
+  [switch]$Publicar,
   [string]$TunnelToken = ''
 )
 
@@ -107,7 +108,14 @@ if (-not $NoTunnel) {
 
   if ($publicUrl) {
     Set-Content -Path (Join-Path $deploy 'public-url.txt') -Value $publicUrl -Encoding ascii
+    $json = @{
+      url       = $publicUrl
+      updatedAt = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+      note      = 'Endereco publico do Lunyx Play. O app le este arquivo e segue a URL automaticamente.'
+    } | ConvertTo-Json
+    Set-Content -Path (Join-Path $deploy 'public-url.json') -Value $json -Encoding utf8
     Write-Host ("  tunel: {0}" -f $publicUrl)
+    if ($Publicar) { & (Join-Path $deploy 'publica.ps1') -Url $publicUrl }
   } else {
     Write-Host '  tunel: nao consegui ler o endereco, veja deploy\tunnel.log'
   }

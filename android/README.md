@@ -3,22 +3,35 @@
 App instalável que abre o **Lunyx Play** em tela cheia no celular. É um cliente WebView: toda a interface, catálogo e player continuam sendo os do portal, sem barra de navegador e sem distração.
 
 - Pacote: `app.lunyx.play`
-- Versão: 1.1 (code 2)
+- Versão: 1.2 (code 3)
 - Android mínimo: 7.0 (API 24)
 - Alvo: Android 15 (API 35)
 - APK assinado: `LunyxPlay.apk`
 
 ## Endereço
 
-O app abre por padrão:
+O app foi feito para funcionar **em qualquer celular, dentro ou fora de casa**, pelo endereço público HTTPS do portal:
 
 ```text
-http://192.168.1.10:8095
+https://theories-den-carmen-broader.trycloudflare.com
 ```
 
-Se o IP do PC mudar, abra o app: a tela de erro mostra o campo de endereço e o botão **Procurar servidor na rede**, que varre a faixa local e acha o portal sozinho. Também dá para trocar o endereço **segurando o dedo na tela** por um instante.
+Esse endereço muda quando o túnel do Cloudflare reinicia. Por isso o app **não depende dele fixo**: na abertura e na tela de erro ele lê o arquivo público
 
-Se o servidor estiver em outra máquina ou exposto por domínio, use o endereço correspondente, por exemplo `https://lunyxplay.pp.ua` quando o portal estiver publicado nesse domínio.
+```text
+https://raw.githubusercontent.com/BladeAfter/iptv-viewing-garden/main/deploy/public-url.json
+```
+
+e passa a usar o endereço que estiver lá. Basta rodar `.\deploy\publica.ps1` no PC para publicar o endereço novo — nenhum APK precisa ser reinstalado.
+
+Ordem de conexão:
+
+1. endereço salvo — se responde, abre direto;
+2. endereço público publicado — usado se o salvo estiver offline ou se for IP de rede local no 4G/5G;
+3. **Procurar servidor na rede** — varre a faixa local e acha o PC pelo Wi-Fi de casa;
+4. endereço manual — **segurar o dedo na tela** abre o campo.
+
+A tela de erro tem o botão **"Usar endereço público"**, que força a leitura do endereço atual.
 
 ## Instalar no celular
 
@@ -27,7 +40,7 @@ Se o servidor estiver em outra máquina ou exposto por domínio, use o endereço
 3. Se aparecer aviso, permita **instalar apps desconhecidos** para o app usado (Arquivos, Chrome).
 4. Instale e abra **Lunyx Play**.
 
-O celular precisa estar na mesma rede Wi-Fi do PC enquanto o endereço for o IP local. O servidor do portal (`node server.js` em `iptv-premium`, porta 8095) precisa estar rodando.
+Funciona em Wi-Fi e em dados móveis, desde que o PC esteja ligado com o túnel de pé (`.\deploy\start.ps1 -Publicar`).
 
 ## Recompilar
 
@@ -39,7 +52,7 @@ Pré-requisitos:
 
 ```powershell
 cd "D:\Documents\Projeto Padrão\lunyx-play-android"
-powershell -ExecutionPolicy Bypass -File .\build.ps1
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -VersionName 1.2 -VersionCode 3
 ```
 
 O script compila recursos com `aapt2`, Java com `javac`, dex com `d8`, alinha com `zipalign` e assina com `apksigner`. Saída: `LunyxPlay.apk`.
@@ -51,7 +64,7 @@ O keystore `lunyx.keystore` (alias `lunyx`, senha `lunyx-play-2026`) fica no pro
 ```text
 lunyx-play-android/
   AndroidManifest.xml
-  src/app/lunyx/play/MainActivity.java   WebView, tela cheia, troca de endereço
+  src/app/lunyx/play/MainActivity.java   WebView, tela cheia, endereço público e busca na rede
   res/                                   nome, tema e ícone
   build.ps1                              build completo sem Gradle
   lunyx.keystore                         chave de assinatura
