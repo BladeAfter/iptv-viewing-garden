@@ -1,4 +1,4 @@
-/* Lunyx Play — front-end */
+/* UltraVision - front-end */
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
@@ -252,7 +252,7 @@ function metaTags(item) {
   const tags = [];
   const audios = Array.isArray(item.audios) && item.audios.length ? item.audios : item.audio ? [item.audio] : [];
   if (item.year) tags.push(`<span class="tag">${item.year}</span>`);
-  tags.push(`<span class="tag">${kindLabel(item.kind)}</span>`);
+  tags.push(`<span class="tag">${item.anime || item.kind === 'anime' ? 'Anime' : kindLabel(item.kind)}</span>`);
   if (item.serviceName) tags.push(`<span class="tag svc">${esc(item.serviceName)}</span>`);
   if (audios.includes('dublado')) tags.push('<span class="tag dub">Dublado</span>');
   if (audios.includes('legendado')) tags.push('<span class="tag leg">Legendado</span>');

@@ -1,4 +1,4 @@
-﻿# Lunyx Play
+# UltraVision
 
 Portal de streaming premium para assistir no navegador: **animes de 2026 legendados e dublados, filmes de anime, canais ao vivo** e, se você conectar seu provedor, filmes dublados, doramas e séries. Sem painel de administração, sem cadastro, sem build de front-end.
 
@@ -8,6 +8,16 @@ O catálogo vem de quatro lugares:
 2. **Canais Brasil · iptv-org (já conectado)** — 380+ canais abertos brasileiros, ao vivo.
 3. **Hentai Lândia (já conectado)** — hentai legendado em PT-BR, com episódios, capa e sinopse. Entra só na seção **Adulto → Hentai** (marcado como `Hentai` ou `Hentai · Sem Censura`); nunca aparece na home, nas seções normais ou na busca comum. Títulos com gênero ou nome minor-coded (colegiais, loli, shotacon etc.) ficam de fora do catálogo.
 4. **Sua fonte** — link M3U ou painel Xtream (usuário/senha). O portal lê a lista, separa os itens em Animes, Filmes, Doramas, Séries e Canais, marca dublado/legendado e agrupa episódios (`S01E02`, `1x02`, `EP 12`) em temporadas.
+
+### Animes por serviço (Netflix, Disney+, Prime Video, MAX...)
+
+Os grupos de serviço do provedor misturam filmes, séries e animações ocidentais com anime de verdade. Além da regra por nome de grupo, o portal cruza cada título desses grupos com a base pública de animes [manami-project/anime-offline-database](https://github.com/manami-project/anime-offline-database) (`data/anime-registry.json`, ~41 mil animes, ~156 mil títulos e sinônimos) e com as categorias de anime do próprio provedor:
+
+- título com ano conhecido: entra se bater com a base (tolerância de 1 ano para títulos distintivos);
+- título sem ano: só entra se for título distintivo **e** já aparecer nas categorias de anime do provedor;
+- títulos genéricos/homonimos de produções ocidentais ou live-action ficam de fora.
+
+O item marcado continua na seção original (Filmes/Séries) e passa a aparecer também em **Animes**, com o chip do serviço (ex.: Netflix, Disney+). Na página Animes os chips mostram a contagem real por serviço.
 
 ## Rodar
 
@@ -54,6 +64,7 @@ Ao conectar por link, o portal guarda uma cópia local da lista em `data/lists/`
 - **Proxy com referer** para os CDs do Hentai Lândia, então o player toca os MP4 mesmo com proteção de referência.
 - **Conversão sob demanda** (`/api/remux`, ffmpeg) para fontes `.mkv`, `.avi`, `.ts`, `.mov`.
 - **Separação automática** por categoria e áudio, com limpeza de tags (`1080p`, `[DUB]`, `WEB-DL`, etc.).
+- **Anime por serviço**: títulos de grupos Netflix, Disney+, Prime Video, MAX, Star+ e Viki reconhecidos como anime entram na seção Animes com filtro por serviço.
 - **Agrupamento de episódios** em temporadas, por nome (`S01E02`, `1x02`, `EP 12`, `Anime - 12`).
 - **Minha lista** e **Continuar assistindo** salvos no navegador (localStorage).
 - **Canais ao vivo** com logo do provedor.
@@ -66,12 +77,14 @@ iptv-premium/
   server.js               HTTP, rotas, estáticos
   lib/animefire.js        catálogo, detalhes e streams do AnimeFire
   lib/hentailandia.js     catálogo, detalhes e streams do Hentai Lândia
+  lib/anime-db.js         base de animes e regra de anime por serviço
   lib/m3u.js              parser e normalização de listas M3U
   lib/xtream.js           cliente da API Xtream Codes
   lib/classify.js         categorias, áudio, ano, episódios e agrupamento
   lib/sources.js          fontes, cache, catálogo e busca
   lib/proxy.js            proxy HLS/segmentos com reescrita de playlist
   lib/remux.js            ffmpeg para containers fora do padrão do navegador
+  data/anime-registry.json base de títulos de anime (gerada/cacheada)
   data/sources.json       suas fontes (criado no primeiro uso)
   data/lists/             cópia local das listas M3U conectadas
   data/cache/             catálogo lido de cada fonte
