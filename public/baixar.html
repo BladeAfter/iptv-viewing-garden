@@ -108,25 +108,24 @@
   <h1>Lunyx Play</h1>
   <p>Aplicativo para Android. Abre o portal em tela cheia, com catálogo e player prontos.</p>
   <div class="meta">
-    <span>v1.0</span>
-    <span>45 KB</span>
+    <span>v1.4</span>
+    <span>52 KB</span>
     <span>Android 7.0+</span>
     <span>Assinado</span>
   </div>
-  <a class="btn" href="/LunyxPlay.apk" download="LunyxPlay.apk">Baixar APK</a>
+  <a class="btn" href="/lunyx-play.apk" download="LunyxPlay.apk">Baixar APK</a>
   <div class="alt" id="phoneHint"></div>
   <ol>
     <li>Baixe o arquivo no celular.</li>
     <li>Abra o APK e permita <b>instalar apps desconhecidos</b> quando o Android pedir.</li>
     <li>Instale e abra <b>Lunyx Play</b>.</li>
-    <li>Mantenha o celular no mesmo Wi-Fi do servidor.</li>
+    <li>Funciona em Wi-Fi e em dados móveis — o app acha o servidor sozinho.</li>
   </ol>
-  <div class="foot">Endereço padrão do app: <span id="defaultUrl">http://192.168.1.10:8095</span>. Troque segurando o dedo na tela do app ou use <b>Procurar servidor na rede</b> na tela de erro.</div>
+  <div class="foot">O app segue o endereço público do portal. Se não abrir, use <b>Usar endereço público</b> na tela de erro, ou segure o dedo na tela para digitar um endereço.</div>
 </main>
 <script>
-  const host = location.host || '192.168.1.10:8095';
-  document.getElementById('phoneHint').textContent = 'No celular, abra: http://' + host + '/baixar.html';
-  document.getElementById('defaultUrl').textContent = 'http://' + host;
+  const host = location.host;
+  document.getElementById('phoneHint').textContent = 'No celular, abra: ' + location.origin + '/baixar.html';
 </script>
 </body>
 </html>
