@@ -108,6 +108,50 @@ O domínio `lunyxplayiptv.duckdns.org` aponta para o IP público `170.81.219.3`.
 
 Sem Cloudflare o tráfego vai em **HTTP** (não criptografado).
 
+## Rodar num servidor (PC desligado)
+
+O portal é servido por um processo: com o PC desligado, nada responde em casa. Para funcionar 24 h sem depender do PC, suba a mesma stack num servidor Linux — o app e as listas continuam iguais, só muda onde roda.
+
+### O que você precisa
+
+Um servidor Linux (Ubuntu 22.04/24.04 ou Debian 12), acesso root por SSH e, de preferência, um domínio apontando para o IP dele. Serve qualquer VPS; o **Oracle Cloud Always Free** (ARM, 4 vCPU / 24 GB) roda isso de graça e sobra memória.
+
+### Instalar
+
+No Windows, com o projeto em `D:\Documents\Projeto Padrão`:
+
+```powershell
+.\deploy\vps\upload.ps1 -Server 203.0.113.10 -Domain lunyxplay.pp.ua
+```
+
+O script empacota portal e provedor (~240 MB, inclui catálogo e caches), envia por `scp` e roda a instalação no servidor. Sem `-Domain`, o portal atende em `http://IP-DO-SERVIDOR`.
+
+Ele instala Node 22 e Caddy, cria o usuário `lunyx`, registra três serviços systemd (`lunyx-portal`, `lunyx-provider`, `lunyx-proxy`), gera o catálogo do provedor se faltar, configura HTTPS automático e libera 22/80/443 no firewall.
+
+| Endereço | O que é |
+|---|---|
+| `https://dominio/` | portal |
+| `https://dominio/tv/...` | provedor Xtream/M3U |
+| `https://dominio/__deploy/health` | saúde dos serviços |
+
+Logs: `journalctl -u lunyx-portal -f`, `journalctl -u lunyx-provider -f`.
+
+### Apontar o app para o servidor
+
+Depois que o servidor estiver de pé, publique o endereço novo uma vez:
+
+```powershell
+.\deploy\publica.ps1 -Url https://lunyxplay.pp.ua
+```
+
+Todos os aparelhos que já têm o app passam a abrir o servidor no próximo start — sem reinstalar APK.
+
+### Observações
+
+- Duck DNS não serve para HTTPS: `*.duckdns.org` não é seu domínio, então o Caddy não emite certificado. Com Duck DNS use `http://lunyxplayiptv.duckdns.org` (apontando para o IP do servidor). Com domínio próprio, HTTPS automático.
+- Mínimo real: 2 GB de RAM (portal + provedor). 4 GB deixa folga; o portal carrega ~158 mil itens em memória.
+- O túnel Cloudflare continua útil como atalho a partir do PC, mas deixa de ser necessário quando o servidor está no ar.
+
 ## Serviço no boot (opcional)
 
 Para subir junto com o Windows, crie uma tarefa no Agendador apontando para:
