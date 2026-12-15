@@ -1606,7 +1606,7 @@ async function renderSources() {
               <span class="type">${source.type === 'animefire' ? 'ANIMEFIRE' : source.type === 'xtream' ? 'XTREAM' : 'M3U'}</span>
             </div>
             <div class="sc-meta">
-              ${source.count || 0} itens${source.builtin ? ' · fonte padrão' : ''}${source.at ? ` · atualizado ${new Date(source.at).toLocaleString('pt-BR')}` : ''}
+              ${source.count || 0} itens${source.builtin ? ' · fonte padrão' : ''}${source.portuguese ? ' · PT' : ''}${source.at ? ` · atualizado ${new Date(source.at).toLocaleString('pt-BR')}` : ''}
             </div>
             ${source.error ? `<div class="sc-err">${esc(source.error)}${source.stale ? ' (usando cache anterior)' : ''}</div>` : ''}
             <div class="sc-actions">
@@ -1630,6 +1630,7 @@ async function renderSources() {
       </div>
       <form id="source-form">
         <div class="field"><label>Nome</label><input name="name" placeholder="Meu provedor" autocomplete="off"></div>
+        <label class="check"><input type="checkbox" name="portuguese" checked> Conteúdo em português (áudio ou legenda PT)</label>
 
         <div data-panel="m3u" ${state.sourceTab === 'm3u' ? '' : 'hidden'}>
           <div class="field"><label>URL da lista</label><input name="url" placeholder="http://servidor:8080/get.php?username=...&type=m3u_plus&output=m3u8" autocomplete="off"></div>
@@ -1681,6 +1682,7 @@ async function renderSources() {
 
     const data = new FormData(form);
     const name = String(data.get('name') || '').trim();
+    const portuguese = data.get('portuguese') === 'on';
     let body;
 
     if (state.sourceTab === 'xtream') {
@@ -1689,12 +1691,13 @@ async function renderSources() {
         name,
         host: data.get('host'),
         username: data.get('username'),
-        password: data.get('password')
+        password: data.get('password'),
+        portuguese
       };
     } else if (state.sourceTab === 'paste') {
-      body = { type: 'm3u', name, content: data.get('content') };
+      body = { type: 'm3u', name, content: data.get('content'), portuguese };
     } else {
-      body = { type: 'm3u', name, url: data.get('url'), liveOnly: data.get('liveOnly') === 'on' };
+      body = { type: 'm3u', name, url: data.get('url'), liveOnly: data.get('liveOnly') === 'on', portuguese };
     }
 
     try {

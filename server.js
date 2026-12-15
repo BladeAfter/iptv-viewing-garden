@@ -470,6 +470,7 @@ async function handleApi(req, res, url) {
         url: source.url || null,
         builtin: !!source.builtin,
         liveOnly: !!source.liveOnly,
+        portuguese: !!source.portuguese,
         ...(state.status[source.id] || {})
       }))
     });
