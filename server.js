@@ -21,11 +21,15 @@ import {
 import { decodeTarget, proxyStream } from './lib/proxy.js';
 import { remuxToBrowser } from './lib/remux.js';
 import {
+  cancelCreditOrder,
   changePassword,
   clearSessionCookie,
   clientIp,
+  confirmCreditOrder,
   createClient,
+  createCreditOrder,
   createPanel,
+  creditStore,
   decidePanel,
   deleteClient,
   ensureStore,
@@ -36,13 +40,15 @@ import {
   overview,
   publicSession,
   readSession,
+  rejectCreditOrder,
   resetPanelPassword,
   revokeSession,
   sessionCookie,
   setCredits,
   signup,
   syncProvider,
-  updateClient
+  updateClient,
+  updateCreditSettings
 } from './lib/auth.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)));
@@ -310,6 +316,51 @@ async function handlePanel(req, res, url) {
     }
   }
 
+  if (pathname === '/api/panel/credits' && req.method === 'GET') {
+    const session = await requireSession(req, res, ['admin', 'panel']);
+    if (!session) return;
+    try {
+      return json(res, 200, await creditStore(session));
+    } catch (err) {
+      return fail(res, err);
+    }
+  }
+
+  if (pathname === '/api/panel/credits/orders' && req.method === 'POST') {
+    const session = await requireSession(req, res, ['panel']);
+    if (!session) return;
+    try {
+      return json(res, 200, await createCreditOrder(session, await readBody(req)));
+    } catch (err) {
+      return fail(res, err);
+    }
+  }
+
+  const creditOrderAction = pathname.match(/^\/api\/panel\/credits\/orders\/([^/]+)\/(cancel|confirm|reject)$/);
+  if (creditOrderAction && req.method === 'POST') {
+    const action = creditOrderAction[2];
+    const session = await requireSession(req, res, action === 'cancel' ? ['admin', 'panel'] : ['admin']);
+    if (!session) return;
+    const id = decodeURIComponent(creditOrderAction[1]);
+    try {
+      if (action === 'cancel') return json(res, 200, await cancelCreditOrder(session, id));
+      if (action === 'confirm') return json(res, 200, await confirmCreditOrder(session, id));
+      return json(res, 200, await rejectCreditOrder(session, id));
+    } catch (err) {
+      return fail(res, err);
+    }
+  }
+
+  if (pathname === '/api/panel/credits/settings' && req.method === 'POST') {
+    const session = await requireSession(req, res, ['admin']);
+    if (!session) return;
+    try {
+      return json(res, 200, await updateCreditSettings(session, await readBody(req)));
+    } catch (err) {
+      return fail(res, err);
+    }
+  }
+
   const kick = pathname.match(/^\/api\/panel\/sessions\/([^/]+)\/kick$/);
   if (kick && req.method === 'POST') {
     const session = await requireSession(req, res, ['admin', 'panel']);
@@ -328,7 +379,16 @@ async function handleApi(req, res, url) {
   const { pathname, searchParams } = url;
 
   if (pathname === '/api/health') {
-    return json(res, 200, { ok: true, version: getState().version, items: getState().items.length });
+    const state = getState();
+    const stats = state.stats || {};
+    return json(res, 200, {
+      ok: true,
+      version: state.version,
+      items: stats.media || 0,
+      titles: stats.media || 0,
+      sources: stats.sources || 0,
+      builtAt: state.builtAt || null
+    });
   }
 
   if (pathname.startsWith('/api/auth/') || pathname.startsWith('/api/panel/')) {

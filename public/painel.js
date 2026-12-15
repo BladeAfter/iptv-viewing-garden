@@ -5,6 +5,7 @@ const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 const state = {
   session: null,
   data: null,
+  credits: null,
   tab: 'overview',
   search: ''
 };
@@ -13,6 +14,7 @@ const TITLES = {
   overview: ['Visão geral', 'Resumo dos clientes, créditos e acessos do seu painel.'],
   clients: ['Clientes', 'Crie, renove e controle o acesso de cada cliente.'],
   panels: ['Painéis', 'Aprove cadastros e gerencie créditos dos revendedores.'],
+  credits: ['Créditos', 'Compre créditos via Pix para criar e renovar clientes.'],
   sessions: ['Conexões', 'Sessões ativas agora. Limite de 2 acessos por cliente, 1 por IP.'],
   account: ['Minha conta', 'Dados de acesso e segurança do seu painel.']
 };
@@ -100,6 +102,8 @@ async function copyText(text) {
 
 const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—');
 const fmtDateTime = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR') : '—');
+const fmtMoney = (cents) =>
+  (Number(cents || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 function uaLabel(ua) {
   const text = String(ua || '');
@@ -291,6 +295,7 @@ function renderOverview() {
         <div><h2>Últimos clientes</h2><p>Os acessos criados mais recentemente.</p></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn ghost" data-goto="clients">Ver todos</button>
+          ${admin ? '' : '<button class="btn accent" data-goto="credits">Comprar créditos</button>'}
           <button class="btn primary" data-act="new-client">Novo cliente</button>
           ${admin ? '<button class="btn accent" data-act="new-panel">Novo painel</button>' : ''}
         </div>
@@ -314,7 +319,7 @@ function renderOverview() {
         • Limite de <b>2 acessos simultâneos</b> por cliente, sendo <b>1 por IP</b>.<br>
         • O cliente entra em <b>/entrar</b> (ou pelo app Android) com o usuário e a senha criados aqui.<br>
         • Use <b>Liberar 18+</b> para permitir a seção Adulto; sem isso ela fica bloqueada no portal e no app.<br>
-        ${admin ? '• Ao aprovar um cadastro em <b>Painéis</b>, o revendedor recebe <b>5 créditos grátis</b>.' : '• Seus créditos foram dados no cadastro. Peça mais ao administrador quando precisar.'}
+        ${admin ? '• Ao aprovar um cadastro em <b>Painéis</b>, o revendedor recebe <b>5 créditos grátis</b>. Confirme pedidos de crédito em <b>Créditos</b>.' : '• Compre mais créditos em <b>Créditos</b> via Pix; o saldo é liberado após a confirmação do administrador.'}
       </div>
     </div>
   `;
@@ -490,18 +495,241 @@ function renderAccount() {
   `;
 }
 
+/* ── créditos / pix ───────────────────────────────────────────────────── */
+
+const ORDER_STATUS = {
+  pending: ['Aguardando pagamento', 'warn'],
+  paid: ['Pago', 'ok'],
+  cancelled: ['Cancelado', 'bad'],
+  rejected: ['Recusado', 'bad']
+};
+
+function pixQrDataUrl(payload) {
+  try {
+    const qr = qrcode(0, 'M');
+    qr.addData(payload);
+    qr.make();
+    return qr.createDataURL(5, 2);
+  } catch {
+    return '';
+  }
+}
+
+function orderStatusBadge(status) {
+  const [label, tone] = ORDER_STATUS[status] || [status, 'warn'];
+  return `<span class="badge ${tone}">${esc(label)}</span>`;
+}
+
+function updateBuyTotal() {
+  const input = $('#buy-credits');
+  const total = $('#buy-total');
+  if (!input || !total) return;
+  const price = state.credits?.priceCents ?? 300;
+  const value = Number(input.value);
+  const qty = Number.isFinite(value) ? Math.floor(value) : 0;
+  total.textContent = fmtMoney(Math.max(0, qty) * price);
+  $$('#credit-packs [data-n]').forEach((btn) => btn.classList.toggle('active', Number(btn.dataset.n) === qty));
+  const submit = $('#buy-submit');
+  if (submit) submit.disabled = qty < 1 || qty > 999;
+}
+
+function pendingOrderCard(order, admin) {
+  const qr = !admin && order.pix ? pixQrDataUrl(order.pix) : '';
+  const title = admin
+    ? `<b>${esc(order.panelEmail)}</b>`
+    : `<b>${order.credits} ${order.credits === 1 ? 'crédito' : 'créditos'}</b>`;
+  const value = admin
+    ? `${order.credits} ${order.credits === 1 ? 'crédito' : 'créditos'} · ${fmtMoney(order.totalCents)}`
+    : fmtMoney(order.totalCents);
+  return `<article class="pix-order">
+    ${
+      admin
+        ? ''
+        : `<div class="pix-qr-wrap">${
+            qr
+              ? `<img class="pix-qr" src="${qr}" width="188" height="188" alt="QR Code Pix do pedido ${esc(order.code)}">`
+              : '<span class="dim">QR Code indisponível</span>'
+          }</div>`
+    }
+    <div class="pix-info">
+      <div class="pix-head">
+        <div>${title}<span class="pix-value">${value}</span></div>
+        ${orderStatusBadge(order.status)}
+      </div>
+      <p class="dim">Pedido <b class="mono">${esc(order.code)}</b> · criado em ${fmtDateTime(order.createdAt)}</p>
+      ${
+        admin
+          ? `<div class="pix-actions">
+              <button type="button" class="btn primary" data-act="confirm-order" data-id="${esc(order.id)}">Confirmar pagamento (+${order.credits})</button>
+              <button type="button" class="btn danger" data-act="reject-order" data-id="${esc(order.id)}">Recusar</button>
+            </div>`
+          : order.pix
+            ? `<div class="field pix-field">
+                <label for="pix-${esc(order.id)}">Pix copia e cola</label>
+                <textarea class="input mono pix-code" id="pix-${esc(order.id)}" rows="3" readonly>${esc(order.pix)}</textarea>
+              </div>
+              <div class="pix-actions">
+                <button type="button" class="btn primary" data-act="copy-pix" data-id="${esc(order.id)}">Copiar código Pix</button>
+                <button type="button" class="btn ghost" data-act="cancel-order" data-id="${esc(order.id)}">Cancelar pedido</button>
+              </div>
+              <p class="dim credit-hint">Pague com o app do seu banco e avise o administrador informando o código <b>${esc(order.code)}</b>. Os créditos são liberados após a confirmação do pagamento.</p>`
+            : '<p class="dim credit-hint">O Pix não está mais disponível para este pedido. Cancele e gere um novo pedido.</p>'
+      }
+    </div>
+  </article>`;
+}
+
+function ordersHistoryTable(orders, admin) {
+  const history = orders.filter((order) => order.status !== 'pending');
+  if (!history.length) return '<div class="empty">Nenhum pedido finalizado ainda.</div>';
+  return `<table>
+    <thead><tr><th>Data</th><th>Pedido</th>${admin ? '<th>Painel</th>' : ''}<th>Créditos</th><th>Valor</th><th>Status</th></tr></thead>
+    <tbody>${history
+      .map(
+        (order) => `<tr>
+          <td><small class="dim">${fmtDateTime(order.createdAt)}</small></td>
+          <td class="mono">${esc(order.code)}</td>
+          ${admin ? `<td>${esc(order.panelEmail)}</td>` : ''}
+          <td><b>${order.credits}</b></td>
+          <td>${fmtMoney(order.totalCents)}</td>
+          <td>${orderStatusBadge(order.status)}</td>
+        </tr>`
+      )
+      .join('')}</tbody>
+  </table>`;
+}
+
+function renderCredits() {
+  const el = $('#tab-credits');
+  if (!el || !state.data) return;
+  const admin = state.data.role === 'admin';
+  const store = state.credits;
+  const orders = store?.orders || [];
+  const pending = orders.filter((order) => order.status === 'pending');
+  const price = store?.priceCents ?? 300;
+  const available = !!store?.available;
+
+  if (admin) {
+    const settings = store?.settings || { pixKey: '', pixName: '', pixCity: '' };
+    const paid = orders.filter((order) => order.status === 'paid');
+    el.innerHTML = `
+      <div class="stat-grid">
+        ${statCard('Pedidos aguardando', pending.length, 'pagamentos para confirmar')}
+        ${statCard('Pedidos pagos', paid.length, 'créditos já liberados')}
+        ${statCard('Créditos vendidos', paid.reduce((sum, order) => sum + order.credits, 0), 'total confirmado')}
+        ${statCard('Valor por crédito', fmtMoney(price), 'cobrado no Pix')}
+      </div>
+
+      <div class="panel-card">
+        <div class="card-head">
+          <div><h2>Pagamento Pix</h2><p>Chave usada nos QR Codes gerados pelos revendedores. Sem chave, a compra fica desativada.</p></div>
+          <span class="badge ${available ? 'ok' : 'warn'}">${available ? 'Pix configurado' : 'Pix não configurado'}</span>
+        </div>
+        <form id="pix-settings" class="pix-form" novalidate>
+          <div class="field"><label for="pix-key">Chave Pix</label><input class="input mono" id="pix-key" name="pixKey" value="${esc(
+            settings.pixKey || ''
+          )}" placeholder="CPF/CNPJ, email, telefone ou chave aleatória" autocomplete="off" spellcheck="false"></div>
+          <div class="pix-form-row">
+            <div class="field"><label for="pix-name">Nome do recebedor</label><input class="input" id="pix-name" name="pixName" maxlength="25" value="${esc(
+              settings.pixName || ''
+            )}" placeholder="ULTRAVISION" autocomplete="off"></div>
+            <div class="field"><label for="pix-city">Cidade</label><input class="input" id="pix-city" name="pixCity" maxlength="15" value="${esc(
+              settings.pixCity || ''
+            )}" placeholder="SAO PAULO" autocomplete="off"></div>
+            <button class="btn primary" type="submit" id="pix-save">Salvar Pix</button>
+          </div>
+          <p class="dim credit-hint">A chave fica salva apenas no servidor. Deixe o campo em branco para desativar a venda de créditos. Nome e cidade aparecem no Pix (sem acentos).</p>
+        </form>
+      </div>
+
+      <div class="panel-card">
+        <div class="card-head"><div><h2>Pedidos aguardando confirmação</h2><p>Confira o Pix recebido e confirme para adicionar os créditos ao painel do revendedor.</p></div></div>
+        ${
+          pending.length
+            ? `<div class="order-list">${pending.map((order) => pendingOrderCard(order, true)).join('')}</div>`
+            : '<div class="empty">Nenhum pedido aguardando pagamento.</div>'
+        }
+      </div>
+
+      <div class="panel-card">
+        <div class="card-head"><div><h2>Histórico de pedidos</h2><p>Pedidos já confirmados, cancelados ou recusados.</p></div></div>
+        <div class="table-wrap">${ordersHistoryTable(orders, true)}</div>
+      </div>
+    `;
+    return;
+  }
+
+  const balance = state.data.credits ?? 0;
+  const paid = orders.filter((order) => order.status === 'paid');
+  el.innerHTML = `
+    <div class="stat-grid">
+      ${statCard('Saldo de créditos', balance, '1 crédito = 30 dias')}
+      ${statCard('Valor por crédito', fmtMoney(price), 'pagamento via Pix')}
+      ${statCard('Aguardando pagamento', pending.length, 'liberados após confirmação')}
+      ${statCard('Créditos comprados', paid.reduce((sum, order) => sum + order.credits, 0), 'total já confirmado')}
+    </div>
+
+    <div class="panel-card">
+      <div class="card-head"><div><h2>Comprar créditos</h2><p>Cada crédito custa ${fmtMoney(
+        price
+      )} e libera 30 dias para um cliente.</p></div></div>
+      ${
+        available
+          ? `<div class="credit-buy">
+              <div class="credit-packs" id="credit-packs">
+                ${[5, 10, 25, 50]
+                  .map(
+                    (n) =>
+                      `<button type="button" class="btn ghost small" data-act="pack" data-n="${n}">${n} créditos</button>`
+                  )
+                  .join('')}
+              </div>
+              <div class="credit-qty">
+                <div class="field"><label for="buy-credits">Quantidade de créditos</label><input class="input" id="buy-credits" type="number" min="1" max="999" step="1" inputmode="numeric" value="5"></div>
+                <div class="credit-total"><span>Total</span><strong id="buy-total">${fmtMoney(5 * price)}</strong></div>
+                <button class="btn primary" type="button" data-act="create-order" id="buy-submit">Gerar Pix</button>
+              </div>
+              <p class="dim credit-hint">O Pix é gerado no valor exato. Os créditos entram no seu saldo após a confirmação do pagamento pelo administrador.</p>
+            </div>`
+          : '<div class="alert bad show">Pagamento Pix indisponível no momento: o administrador ainda não configurou a chave Pix. Fale com o suporte para comprar créditos.</div>'
+      }
+    </div>
+
+    ${
+      pending.length
+        ? `<div class="panel-card">
+            <div class="card-head"><div><h2>Pedidos aguardando pagamento</h2><p>Pague o Pix abaixo. Cada pedido tem um código próprio.</p></div></div>
+            <div class="order-list">${pending.map((order) => pendingOrderCard(order, false)).join('')}</div>
+          </div>`
+        : ''
+    }
+
+    <div class="panel-card">
+      <div class="card-head"><div><h2>Histórico de pedidos</h2><p>Seus pedidos de crédito.</p></div></div>
+      <div class="table-wrap">${ordersHistoryTable(orders, false)}</div>
+    </div>
+  `;
+  updateBuyTotal();
+}
+
 function renderAll() {
   if (!state.data) return;
   renderOverview();
   renderClients();
   renderPanels();
+  renderCredits();
   renderSessions();
   renderAccount();
 }
 
 async function load() {
   try {
-    state.data = await api('/api/panel/overview');
+    const [data, credits] = await Promise.all([
+      api('/api/panel/overview'),
+      api('/api/panel/credits').catch(() => state.credits)
+    ]);
+    state.data = data;
+    state.credits = credits;
     if (state.tab === 'panels' && state.session?.role !== 'admin') state.tab = 'overview';
     renderAll();
   } catch (err) {
@@ -744,6 +972,24 @@ async function changeOwnPassword() {
   });
 }
 
+async function savePixSettings(form) {
+  const submit = form.querySelector('button[type="submit"]');
+  if (submit?.disabled) return;
+  const data = Object.fromEntries(new FormData(form).entries());
+  if (submit) submit.disabled = true;
+  try {
+    await api('/api/panel/credits/settings', {
+      method: 'POST',
+      body: { pixKey: data.pixKey || '', pixName: data.pixName || '', pixCity: data.pixCity || '' }
+    });
+    toast('Configuração Pix salva');
+    await load();
+  } catch (err) {
+    toast(err.message || 'Não foi possível salvar a configuração Pix');
+    if (submit) submit.disabled = false;
+  }
+}
+
 async function onClick(event) {
   const goto = event.target.closest('[data-goto]');
   if (goto) return setTab(goto.dataset.goto);
@@ -804,6 +1050,66 @@ async function onClick(event) {
       toast('Sessão encerrada');
       return await load();
     }
+    if (act === 'pack') {
+      const input = $('#buy-credits');
+      if (input) {
+        input.value = btn.dataset.n;
+        updateBuyTotal();
+      }
+      return;
+    }
+    if (act === 'create-order') {
+      if (!state.credits?.available) return toast('Pagamento Pix indisponível no momento');
+      const credits = Math.round(Number($('#buy-credits')?.value));
+      if (!Number.isFinite(credits) || credits < 1 || credits > 999) {
+        return toast('Informe uma quantidade entre 1 e 999 créditos');
+      }
+      btn.disabled = true;
+      try {
+        const res = await api('/api/panel/credits/orders', { method: 'POST', body: { credits } });
+        toast(`Pedido ${res.order.code} criado. Pague o Pix para liberar os créditos.`);
+        await load();
+      } catch (err) {
+        toast(err.message || 'Não foi possível gerar o pedido');
+        btn.disabled = false;
+      }
+      return;
+    }
+    if (act === 'copy-pix') {
+      const order = state.credits?.orders.find((entry) => entry.id === id);
+      if (order?.pix) return await copyText(order.pix);
+      return toast('Código Pix indisponível');
+    }
+    if (act === 'cancel-order') {
+      const order = state.credits?.orders.find((entry) => entry.id === id);
+      if (!order) return;
+      if (!confirm(`Cancelar o pedido ${order.code} de ${order.credits} créditos?`)) return;
+      await api(`/api/panel/credits/orders/${id}/cancel`, { method: 'POST', body: {} });
+      toast('Pedido cancelado');
+      return await load();
+    }
+    if (act === 'confirm-order') {
+      const order = state.credits?.orders.find((entry) => entry.id === id);
+      if (!order) return;
+      if (
+        !confirm(
+          `Confirmar o pagamento de ${order.credits} créditos (${fmtMoney(order.totalCents)}) de ${order.panelEmail}? Os créditos serão adicionados ao painel.`
+        )
+      ) {
+        return;
+      }
+      const res = await api(`/api/panel/credits/orders/${id}/confirm`, { method: 'POST', body: {} });
+      toast(`Pagamento confirmado: +${res.order.credits} créditos para ${res.order.panelEmail}`);
+      return await load();
+    }
+    if (act === 'reject-order') {
+      const order = state.credits?.orders.find((entry) => entry.id === id);
+      if (!order) return;
+      if (!confirm(`Recusar o pedido ${order.code} de ${order.panelEmail} (${fmtMoney(order.totalCents)})?`)) return;
+      await api(`/api/panel/credits/orders/${id}/reject`, { method: 'POST', body: {} });
+      toast('Pedido recusado');
+      return await load();
+    }
     if (act === 'change-password') return await changeOwnPassword();
   } catch (err) {
     toast(err.message || 'Erro inesperado');
@@ -818,7 +1124,10 @@ function setTab(tab) {
   $$('.tab-panel').forEach((el) => {
     el.hidden = el.id !== `tab-${tab}`;
   });
-  const [title, sub] = TITLES[tab];
+  const [title, sub] =
+    tab === 'credits' && state.session?.role === 'admin'
+      ? ['Créditos · Pix', 'Configure a chave Pix, confirme pagamentos e libere créditos.']
+      : TITLES[tab];
   $('#page-title').textContent = title;
   $('#page-sub').textContent = sub;
   if (state.data) renderAll();
@@ -902,7 +1211,16 @@ function bindApp() {
     setTab(btn.dataset.tab);
   });
   $('#app').addEventListener('click', onClick);
+  $('#app').addEventListener('submit', (event) => {
+    if (event.target.id !== 'pix-settings') return;
+    event.preventDefault();
+    savePixSettings(event.target);
+  });
   $('#app').addEventListener('input', (event) => {
+    if (event.target.id === 'buy-credits') {
+      updateBuyTotal();
+      return;
+    }
     if (event.target.id !== 'client-search') return;
     state.search = event.target.value;
     const wrap = $('#clients-table');

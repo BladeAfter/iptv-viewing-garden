@@ -53,6 +53,7 @@
         <button type="button" data-tab="overview" class="active">Visão geral</button>
         <button type="button" data-tab="clients">Clientes</button>
         <button type="button" data-tab="panels" data-admin>Painéis</button>
+        <button type="button" data-tab="credits">Créditos</button>
         <button type="button" data-tab="sessions">Conexões</button>
         <button type="button" data-tab="account">Minha conta</button>
       </nav>
@@ -78,6 +79,7 @@
       <section class="tab-panel" id="tab-overview"></section>
       <section class="tab-panel" id="tab-clients" hidden></section>
       <section class="tab-panel" id="tab-panels" hidden></section>
+      <section class="tab-panel" id="tab-credits" hidden></section>
       <section class="tab-panel" id="tab-sessions" hidden></section>
       <section class="tab-panel" id="tab-account" hidden></section>
     </main>
@@ -85,6 +87,7 @@
 
   <div id="modal-root"></div>
   <div class="toast" id="toast"></div>
+  <script src="/vendor/qrcode.js"></script>
   <script type="module" src="/painel.js"></script>
 </body>
 </html>

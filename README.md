@@ -41,6 +41,10 @@ O portal não abre mais direto: o cliente precisa entrar com **usuário e senha 
 
 O admin aprova ou recusa cadastros, adiciona/define créditos, bloqueia painéis, redefine senhas e encerra conexões. O revendedor vê apenas os próprios clientes e créditos.
 
+### Compra de créditos (Pix)
+
+Em **Créditos**, o revendedor escolhe a quantidade e gera um pedido de compra a **R$ 3,00 por crédito**, com QR Code e Pix copia e cola no valor exato. O Pix é estático (BR Code EMV): o revendedor paga pelo app do banco e o admin confirma o recebimento em **Créditos · Pix**, onde também cadastra a chave Pix, o nome do recebedor e a cidade. Sem chave cadastrada, a compra fica desativada. Pedidos pendentes podem ser cancelados pelo revendedor; a confirmação credita o saldo do painel uma única vez e fica registrada no histórico.
+
 ## Rodar
 
 ```powershell
@@ -100,15 +104,21 @@ iptv-premium/
   lib/animefire.js        catálogo, detalhes e streams do AnimeFire
   lib/hentailandia.js     catálogo, detalhes e streams do Hentai Lândia
   lib/anime-db.js         base de animes e regra de anime por serviço
-  lib/auth.js             contas, sessões, créditos e painel administrativo
+  lib/auth.js             contas, sessões, créditos, pedidos Pix e painel administrativo
+  lib/pix.js              BR Code Pix estático (EMV + CRC16)
   lib/m3u.js              parser e normalização de listas M3U
   lib/xtream.js           cliente da API Xtream Codes
   lib/classify.js         categorias, áudio, ano, episódios e agrupamento
+  lib/media.js            unificação de títulos (TMDB/IMDb, pôster, título normalizado)
+  lib/catalog-db.js       catálogo SQLite (títulos, fontes, aliases, consultas)
   lib/sources.js          fontes, cache, catálogo e busca
   lib/proxy.js            proxy HLS/segmentos com reescrita de playlist
   lib/remux.js            ffmpeg para containers fora do padrão do navegador
+  scripts/catalog-build.mjs    monta data/catalog.db a partir dos caches
+  scripts/enrich-catalog.mjs   busca TMDB/IMDb por filme na API Xtream (retomável)
   data/anime-registry.json base de títulos de anime (gerada/cacheada)
-  data/accounts.json      admins, painéis e clientes (criado no primeiro uso)
+  data/catalog.db         catálogo unificado (gerado pelo build)
+  data/accounts.json      admins, painéis, clientes, pedidos e chave Pix (criado no primeiro uso)
   data/sources.json       suas fontes (criado no primeiro uso)
   data/lists/             cópia local das listas M3U conectadas
   data/cache/             catálogo lido de cada fonte
