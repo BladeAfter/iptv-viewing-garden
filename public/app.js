@@ -1499,6 +1499,7 @@ function catalogStatsHTML(stats, job, build) {
     ['Duplicatas unificadas', s.duplicates],
     ['Identificados (TMDB/IMDb)', s.withTmdb],
     ['Aguardando identificação', s.pendingIdentity],
+    ...(s.removed ? [['Removidos sem PT', s.removed]] : []),
     ['Temporadas mapeadas', s.seasons],
     ['Episódios mapeados', s.episodes]
   ];

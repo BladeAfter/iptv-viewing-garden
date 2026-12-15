@@ -6,8 +6,11 @@
  * um único registro de conteúdo e grava tudo em SQLite — media, sources e
  * aliases. O portal só lê o banco, então o processo dele fica leve.
  *
- * Uso: node scripts/catalog-build.mjs [--from-cache]
- *   --from-cache  não usa nada além dos caches já baixados (padrão)
+ * Por padrão mantém apenas títulos com fonte em português (áudio PT, legenda
+ * PT/multi ou fonte marcada com "portuguese": true em data/sources.json).
+ *
+ * Uso: node scripts/catalog-build.mjs [--all-languages]
+ *   --all-languages  publica o catálogo completo, sem o filtro de português
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,6 +21,7 @@ import { SCHEMA } from '../lib/catalog-db.js';
 import { adultInfo, serviceName, serviceOf } from '../lib/taxonomy.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PT_ONLY = !process.argv.slice(2).includes('--all-languages');
 const DATA_DIR = path.join(ROOT, 'data');
 const CACHE_DIR = path.join(DATA_DIR, 'cache');
 const DB_FILE = path.join(DATA_DIR, 'catalog.db');
@@ -175,6 +179,7 @@ async function main() {
 
   flush({ state: 'clustering', raw: rows.length, message: 'Unificando versões' });
   const meta = loadMeta();
+  const ptSources = new Set(sources.filter((source) => source && source.portuguese).map((source) => source.id));
 
   if (fs.existsSync(BUILDING)) fs.rmSync(BUILDING, { force: true });
   const db = new DatabaseSync(BUILDING);
@@ -318,7 +323,7 @@ async function main() {
     if (written % 5000 === 0) flush({ media: written, message: `Gravando ${written} títulos` });
   };
 
-  const result = buildUnified(rows, { meta, emit });
+  const result = buildUnified(rows, { meta, emit, requirePortuguese: PT_ONLY, ptSources });
   db.exec('COMMIT');
 
   const legacyAliases = inheritLegacyAliases(db);
@@ -332,7 +337,9 @@ async function main() {
     ...result.stats,
     media: mediaCount,
     sources: sourceCount,
-    duplicates: result.stats.raw - mediaCount,
+    duplicates: result.stats.raw - mediaCount - (result.stats.removedRows || 0),
+    removed: result.stats.removed || 0,
+    removedRows: result.stats.removedRows || 0,
     multiVersion,
     withTmdb,
     pendingIdentity: mediaCount - withTmdb,
@@ -403,12 +410,14 @@ async function main() {
     sources: stats.sources,
     raw: stats.raw,
     duplicates: stats.duplicates,
+    removed: stats.removed,
+    removedRows: stats.removedRows,
     bytes: size,
     buildMs: Date.now() - startedAt,
     message: 'Catálogo publicado'
   });
   console.log(
-    `catálogo: ${stats.raw} registros → ${stats.media} títulos (${stats.duplicates} duplicatas unificadas), ${stats.sources} fontes, ${(size / 1048576).toFixed(1)} MB em ${((Date.now() - startedAt) / 1000).toFixed(1)}s`
+    `catálogo: ${stats.raw} registros → ${stats.media} títulos (${stats.duplicates} duplicatas unificadas, ${stats.removed} sem PT removidos), ${stats.sources} fontes, ${(size / 1048576).toFixed(1)} MB em ${((Date.now() - startedAt) / 1000).toFixed(1)}s`
   );
 }
 
