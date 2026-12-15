@@ -4,6 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   addSource,
+  catalogJob,
+  catalogSummary,
   compact,
   ensureCatalog,
   getItem,
@@ -442,6 +444,17 @@ async function handleApi(req, res, url) {
     return json(res, 200, { ok: !status.error, status });
   }
 
+  if (pathname === '/api/catalog/status' && req.method === 'GET') {
+    await ensureCatalog();
+    return json(res, 200, catalogJob());
+  }
+
+  if (pathname === '/api/catalog/stats' && req.method === 'GET') {
+    if (session.role !== 'admin') return json(res, 403, { error: 'Somente o administrador' });
+    await ensureCatalog();
+    return json(res, 200, catalogSummary() || {});
+  }
+
   if (pathname === '/api/refresh' && req.method === 'POST') {
     if (session.role !== 'admin') return json(res, 403, { error: 'Somente o administrador' });
     return json(res, 200, await refreshAll());
@@ -459,9 +472,14 @@ async function handleApi(req, res, url) {
       item: {
         ...compact(item),
         plot: item.plot || null,
+        titles: item.titles || null,
+        sources: item.sources || null,
         stream: item.stream || null,
         episodes: item.episodes || null,
-        episodesError: item.episodesError || null
+        episodesError: item.episodesError || null,
+        tmdbId: item.tmdbId || null,
+        imdbId: item.imdbId || null,
+        duration: item.duration || null
       }
     });
   }
@@ -519,7 +537,7 @@ server.listen(PORT, HOST, () => {
   console.log('  carregando catalogo...');
   console.log('');
   ensureCatalog()
-    .then((state) => console.log(`  catalogo pronto: ${state.items.length} itens`))
+    .then((loaded) => console.log(`  catálogo pronto: ${loaded.stats?.media || 0} títulos`))
     .catch((err) => console.error('  falha ao carregar catalogo:', err.message));
 });
 

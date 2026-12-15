@@ -38,3 +38,10 @@ deploy/logs/
 deploy/tunnel.log
 deploy/tunnel.yml
 deploy/public-url.txt
+
+# catálogo unificado (gerado pelo build)
+data/catalog.db
+data/catalog.db.*
+data/catalog-build.json
+data/source-status.json
+data/cache/meta-provider.json
