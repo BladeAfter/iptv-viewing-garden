@@ -73,6 +73,50 @@ function toJson(value, fallback = null) {
   }
 }
 
+/**
+ * Mantém favoritos e progresso antigos resolvíveis: IDs de mídia de builds
+ * anteriores passam a apontar para o registro atual que herdou suas fontes.
+ * A cadeia de aliases antigos também é preservada.
+ */
+function inheritLegacyAliases(db) {
+  if (!fs.existsSync(DB_FILE)) return 0;
+  const file = DB_FILE.replace(/'/g, "''");
+  try {
+    db.exec(`ATTACH DATABASE '${file}' AS old`);
+    db.exec(`
+      CREATE TEMP TABLE legacy_map AS
+      SELECT DISTINCT sources.media_id AS old_id, aliases.media_id AS new_id
+      FROM old.sources AS sources
+      JOIN aliases ON aliases.raw_id = sources.raw_id
+      WHERE sources.media_id <> aliases.media_id
+    `);
+    const mediaAliases = db
+      .prepare('INSERT OR IGNORE INTO aliases (raw_id, media_id) SELECT old_id, new_id FROM legacy_map')
+      .run();
+    const kept = db
+      .prepare(`
+        INSERT OR IGNORE INTO aliases (raw_id, media_id)
+        SELECT legacy.raw_id, COALESCE(legacy_map.new_id, legacy.media_id)
+        FROM old.aliases AS legacy
+        LEFT JOIN legacy_map ON legacy_map.old_id = legacy.media_id
+        WHERE COALESCE(legacy_map.new_id, legacy.media_id) IN (SELECT id FROM media)
+      `)
+      .run();
+    db.exec('DROP TABLE legacy_map');
+    db.exec('DETACH DATABASE old');
+    return Number(mediaAliases.changes || 0) + Number(kept.changes || 0);
+  } catch (err) {
+    try {
+      db.exec('DROP TABLE IF EXISTS legacy_map');
+      db.exec('DETACH DATABASE old');
+    } catch {
+      /* sem anexo pendente */
+    }
+    console.warn('aliases antigos ignorados:', err.message);
+    return 0;
+  }
+}
+
 function loadMeta() {
   const raw = readJson(META_FILE, null);
   const map = new Map();
@@ -277,6 +321,8 @@ async function main() {
   const result = buildUnified(rows, { meta, emit });
   db.exec('COMMIT');
 
+  const legacyAliases = inheritLegacyAliases(db);
+
   const mediaCount = db.prepare('SELECT COUNT(*) AS total FROM media').get().total;
   const sourceCount = db.prepare('SELECT COUNT(*) AS total FROM sources').get().total;
   const kindRows = db.prepare('SELECT kind, COUNT(*) AS count FROM media GROUP BY kind').all();
@@ -290,7 +336,8 @@ async function main() {
     multiVersion,
     withTmdb,
     pendingIdentity: mediaCount - withTmdb,
-    aliases: result.rawToMedia.size
+    aliases: result.rawToMedia.size,
+    legacyAliases
   };
   for (const key of ['filme', 'serie', 'anime', 'dorama', 'canal']) stats[key] = 0;
   for (const row of kindRows) stats[row.kind] = row.count;
