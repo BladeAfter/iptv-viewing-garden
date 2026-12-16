@@ -171,6 +171,9 @@ async function main() {
         }
       }
 
+      // Dorama de fonte brasileira sem marca de áudio é legendado em PT-BR:
+      // o catálogo não guarda dorama com áudio original sem legenda.
+      if (source.portuguese && item.kind === 'dorama' && !item.audio) item.audio = 'legendado';
       item.service = serviceOf(item);
       Object.assign(item, adultInfo(item));
       const maxYear = new Date().getFullYear() + 1;
