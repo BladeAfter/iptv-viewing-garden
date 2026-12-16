@@ -6,11 +6,13 @@
  * um único registro de conteúdo e grava tudo em SQLite — media, sources e
  * aliases. O portal só lê o banco, então o processo dele fica leve.
  *
- * Por padrão mantém apenas títulos com fonte em português (áudio PT, legenda
- * PT/multi ou fonte marcada com "portuguese": true em data/sources.json).
+ * Por padrão mantém apenas versões em português do Brasil: áudio PT-BR,
+ * legenda PT-BR ou item sem idioma declarado de fonte marcada com
+ * "portuguese": true em data/sources.json (lista brasileira, AnimeFire,
+ * Hentai Lândia). Títulos sem nenhuma versão PT-BR saem do catálogo.
  *
  * Uso: node scripts/catalog-build.mjs [--all-languages]
- *   --all-languages  publica o catálogo completo, sem o filtro de português
+ *   --all-languages  publica o catálogo completo, sem o filtro de idioma
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -417,7 +419,7 @@ async function main() {
     message: 'Catálogo publicado'
   });
   console.log(
-    `catálogo: ${stats.raw} registros → ${stats.media} títulos (${stats.duplicates} duplicatas unificadas, ${stats.removed} sem PT removidos), ${stats.sources} fontes, ${(size / 1048576).toFixed(1)} MB em ${((Date.now() - startedAt) / 1000).toFixed(1)}s`
+    `catálogo: ${stats.raw} registros → ${stats.media} títulos (${stats.duplicates} duplicatas unificadas, ${stats.removed} removidos, ${stats.droppedSources || 0} fontes em outros idiomas descartadas), ${stats.sources} fontes PT-BR, ${(size / 1048576).toFixed(1)} MB em ${((Date.now() - startedAt) / 1000).toFixed(1)}s`
   );
 }
 

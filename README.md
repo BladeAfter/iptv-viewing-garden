@@ -80,7 +80,7 @@ Marque **"Esta lista tem só canais ao vivo"** quando for o caso — evita que c
 
 O catálogo é lido uma vez e fica em cache (`data/cache/`). O botão **Sincronizar tudo** relê as fontes.
 
-O build padrão mantém apenas títulos com pelo menos uma fonte em português: áudio PT, dublagem, legenda PT/multi ou fonte marcada com `"portuguese": true` em `data/sources.json` (a lista M3U brasileira, o AnimeFire e o Hentai Lândia já vêm marcados). Para publicar o catálogo completo sem esse filtro, rode `node scripts/catalog-build.mjs --all-languages`.
+O build padrão mantém apenas versões em português do Brasil: áudio PT-BR, legenda PT-BR ou item sem idioma declarado vindo de fonte marcada com `"portuguese": true` em `data/sources.json` (a lista M3U brasileira, o AnimeFire e o Hentai Lândia já vêm marcados). Versões em outros idiomas — inclusive pt-PT — são descartadas, e títulos sem nenhuma versão PT-BR saem do catálogo. Para publicar o catálogo completo sem esse filtro, rode `node scripts/catalog-build.mjs --all-languages`.
 
 Ao conectar por link, o portal guarda uma cópia local da lista em `data/lists/`. Se o link do provedor sair do ar, o catálogo continua abrindo pela cópia — os vídeos, claro, ainda precisam do provedor no ar para tocar.
 

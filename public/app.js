@@ -1499,7 +1499,8 @@ function catalogStatsHTML(stats, job, build) {
     ['Duplicatas unificadas', s.duplicates],
     ['Identificados (TMDB/IMDb)', s.withTmdb],
     ['Aguardando identificação', s.pendingIdentity],
-    ...(s.removed ? [['Removidos sem PT', s.removed]] : []),
+    ...(s.removed ? [['Removidos sem PT-BR', s.removed]] : []),
+    ...(s.droppedSources ? [['Versões em outros idiomas descartadas', s.droppedSources]] : []),
     ['Temporadas mapeadas', s.seasons],
     ['Episódios mapeados', s.episodes]
   ];
