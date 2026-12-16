@@ -1,4 +1,5 @@
 import { createServer, request } from 'node:http';
+import { pipeline } from 'node:stream';
 
 const PORT = Number(process.env.PROXY_PORT || 8090);
 const HOST = process.env.PROXY_HOST || '0.0.0.0';
@@ -52,6 +53,14 @@ const server = createServer((req, res) => {
   }
 
   const target = route(rawUrl);
+
+  // Em streaming de vídeo o cliente fecha a aba/troca de faixa o tempo todo.
+  // Sem derrubar o pedido ao portal nesses casos, cada vídeo abandonado deixa
+  // um socket preso segurando buffers do kernel até estourar a memória TCP da VPS.
+  const abortUpstream = () => {
+    if (!upstream.destroyed) upstream.destroy();
+  };
+
   const upstream = request(
     {
       host: UPSTREAM_HOST,
@@ -62,21 +71,28 @@ const server = createServer((req, res) => {
     },
     (upstreamRes) => {
       res.writeHead(upstreamRes.statusCode || 502, upstreamRes.headers);
-      upstreamRes.pipe(res);
-      upstreamRes.on('error', () => res.destroy());
+      pipeline(upstreamRes, res, (err) => {
+        if (err && !res.writableEnded) res.destroy();
+      });
     }
   );
 
   upstream.on('error', (err) => {
-    if (res.headersSent) {
-      res.destroy();
+    if (res.headersSent || res.destroyed) {
+      if (!res.writableEnded) res.destroy();
       return;
     }
     res.writeHead(502, { 'content-type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ error: 'Servidor indisponivel', detail: err.message }));
   });
 
-  req.on('error', () => upstream.destroy());
+  const onClientGone = () => {
+    if (!res.writableFinished) abortUpstream();
+  };
+  res.on('close', onClientGone);
+  res.on('error', abortUpstream);
+  req.on('error', abortUpstream);
+  req.on('aborted', abortUpstream);
   req.pipe(upstream);
 });
 
